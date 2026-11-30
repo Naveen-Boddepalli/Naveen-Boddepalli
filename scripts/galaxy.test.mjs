@@ -176,3 +176,19 @@ test('docking log copes with no merged PRs', () => {
   const none = { ...sample, upstream: { prs: 0, repos: 0, list: [] } };
   assert.match(upstreamLog(none, THEMES.dark), /No dockings logged yet/);
 });
+
+test('README template renders, and every image it shows is one the theme builds', async () => {
+  const { renderReadme, spectralTable } = await import('./readme.mjs');
+  const { extras } = await import('./themes/galaxy/svg.mjs');
+  const template = readFileSync(new URL('./themes/galaxy/README.template.md', import.meta.url), 'utf8');
+  const md = renderReadme(template, sample, realCfg);
+  assert.doesNotMatch(md, /\{\{/, 'a token was left unfilled');
+  const built = new Set(['hero', 'stats', 'upstream', 'footer', ...Object.keys(extras(sample, realCfg))]);
+  for (const [, name] of template.matchAll(/\{\{img (\S+)/g)) assert.ok(built.has(name), `template shows ${name}, which is never built`);
+  assert.match(md, /projects:start/);
+  assert.match(md, /query:start/);
+  const table = spectralTable();
+  for (const c of CLASSES) assert.match(table, new RegExp(`\\| \\*\\*${c.letter}\\*\\* \\|`));
+  assert.match(table, /\| \*\*O\*\* \| blue \| 92–99 \|/);
+  assert.match(table, /\| \*\*M\*\* \| red \| 40–57 \|/);
+});
