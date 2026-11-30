@@ -1,0 +1,78 @@
+// node --test "scripts/**/*.test.mjs"
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { classify, chart, CLASSES, PLANETS, DESIGNATIONS } from './themes/galaxy/spectral.mjs';
+import { THEMES, prepare, hero } from './themes/galaxy/svg.mjs';
+import { ATTRIBUTES } from './ratings.mjs';
+import { normalize } from './data.mjs';
+import { sampleResponse } from './sample.mjs';
+
+const now = new Date('2026-11-22T12:00:00Z');
+const cfg = { login: 'Naveen-Boddepalli', name: 'N', excludeLanguages: ['Jupyter Notebook'] };
+const sample = normalize(sampleResponse(now), cfg, now);
+
+// WCAG relative luminance and contrast ratio
+const lum = (hex) => {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+    .map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const contrast = (a, b) => {
+  const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+};
+
+test('every rating has a planet and a designation', () => {
+  assert.equal(DESIGNATIONS.length, ATTRIBUTES.length);
+  for (const a of ATTRIBUTES) assert.ok(PLANETS[a.key], a.key);
+});
+
+test('class bands', () => {
+  const cases = [[99, 'O'], [92, 'O'], [91, 'B'], [86, 'B'], [85, 'A'], [80, 'A'], [79, 'F'], [74, 'F'],
+    [73, 'G'], [68, 'G'], [67, 'K'], [58, 'K'], [57, 'M'], [40, 'M']];
+  for (const [v, letter] of cases) assert.equal(classify(v).letter, letter, `${v}`);
+});
+
+test('every class is reachable on the 40–99 scale', () => {
+  const seen = new Set();
+  for (let v = 40; v <= 99; v++) seen.add(classify(v).letter);
+  assert.deepEqual([...seen].sort(), CLASSES.map((c) => c.letter).sort());
+});
+
+test('reason names the next hotter class, or says it is the hottest', () => {
+  assert.equal(classify(71).reason, 'G-class: luminosity 71, F-class at 74');
+  assert.equal(classify(95).next, null);
+  assert.match(classify(95).reason, /hottest/);
+});
+
+test('accents keep 4.5:1 contrast on both backgrounds', () => {
+  for (const c of CLASSES) {
+    assert.ok(contrast(c.dark, THEMES.dark.bg) >= 4.5, `${c.letter} dark ${contrast(c.dark, THEMES.dark.bg).toFixed(2)}`);
+    assert.ok(contrast(c.light, THEMES.light.bg) >= 4.5, `${c.letter} light ${contrast(c.light, THEMES.light.bg).toFixed(2)}`);
+    assert.ok(contrast(c.light, THEMES.light.panel) >= 4.5, `${c.letter} light panel ${contrast(c.light, THEMES.light.panel).toFixed(2)}`);
+  }
+});
+
+test('chart labels every planet and classes the overall', () => {
+  const c = chart(sample, now);
+  assert.equal(c.planets.length, ATTRIBUTES.length);
+  assert.deepEqual(c.planets.map((p) => p.designation), DESIGNATIONS);
+  assert.equal(c.cls.letter, classify(c.overall).letter);
+});
+
+test('prepare sets the class accent on both modes', () => {
+  const t = prepare(sample, cfg, now);
+  const cls = chart(sample, now).cls;
+  assert.equal(t.dark.accent, cls.dark);
+  assert.equal(t.light.accent, cls.light);
+});
+
+test('hero is deterministic and self-contained', () => {
+  const t = prepare(sample, cfg, now);
+  for (const mode of ['dark', 'light']) {
+    const a = hero(sample, t[mode], cfg), b = hero(sample, t[mode], cfg);
+    assert.equal(a, b, `${mode} differs between renders`);
+    assert.doesNotMatch(a, /(href|src)="https?:/, `${mode} makes an external request`);
+    assert.ok(Buffer.byteLength(a) < 100_000, `${mode} is ${Buffer.byteLength(a)} bytes`);
+  }
+});
