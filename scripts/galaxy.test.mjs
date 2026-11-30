@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { classify, chart, CLASSES, PLANETS, DESIGNATIONS } from './themes/galaxy/spectral.mjs';
 import {
   THEMES, prepare, hero, magnitude, resultHeader, resultRow, resultFooter, stats, upstreamLog,
-  orbits, galaxy, rings, linkButton, footer,
+  orbits, galaxy, rings, linkButton, footer, queryButton, queryResult,
 } from './themes/galaxy/svg.mjs';
 import { spiralPoints, levels } from './themes/galaxy/spiral.mjs';
 import { readFileSync } from 'node:fs';
@@ -129,6 +129,47 @@ test('orbit rings fall back to the Wizarding cabinet, then the Matchday stack', 
   assert.equal(rings({ wizarding: { cabinet: [{ shelf: 'Shelf', items: ['x'] }] } })[0].ring, 'Shelf');
   assert.equal(rings({ matchday: { stack: { fwd: ['Python'] } } })[0].ring, 'Languages');
   assert.deepEqual(rings({}), []);
+});
+
+const okQuery = {
+  sql: 'SELECT name, lang, stars FROM projects WHERE demo IS NOT NULL ORDER BY stars DESC',
+  author: 'octocat', at: '2026-11-22T12:00:00.000Z', stages: ['parse', 'plan', 'scan'], ms: 1.234,
+  columns: ['name', 'lang', 'stars'],
+  rows: Array.from({ length: 11 }, (_, i) => ({ name: `repo-${i}`, lang: i % 3 ? 'Python' : null, stars: i * 3 })),
+  error: null,
+};
+
+test('mission control renders a result, an error and an empty result', () => {
+  for (const mode of ['dark', 'light']) {
+    const t = THEMES[mode];
+    const ok = queryResult(okQuery, t);
+    assert.match(ok, /TELEMETRY RECEIVED/);
+    assert.match(ok, /11 ROWS, 3 MORE NOT SHOWN/);
+    assert.match(ok, /uplink from @octocat/);
+    const bad = queryResult({ ...okQuery, rows: [], columns: [], error: { message: 'no such table: pets', hint: 'Try projects.' } }, t);
+    assert.match(bad, /SIGNAL LOST/);
+    assert.match(bad, /Hint: Try projects\./);
+    const none = queryResult({ ...okQuery, author: null, rows: [], columns: [] }, t);
+    assert.match(none, /No rows matched/);
+    assert.match(none, /uplink from the owner/);
+    for (const s of [ok, bad, none]) {
+      assert.doesNotMatch(s, /NaN|undefined/);
+      assert.ok(Buffer.byteLength(s) < 100_000);
+    }
+  }
+});
+
+test('mission control escapes and wraps long SQL', () => {
+  const long = queryResult({ ...okQuery, sql: `SELECT name FROM projects WHERE name = '<b>' ${'AND stars > 1 '.repeat(20)}` }, THEMES.dark);
+  assert.doesNotMatch(long, /<b>/);
+  assert.match(long, /…/);
+});
+
+test('query buttons size to their label', () => {
+  const short = queryButton('x', THEMES.dark), wide = queryButton('projects with a live demo', THEMES.dark);
+  const width = (s) => Number(s.match(/width="(\d+)"/)[1]);
+  assert.ok(width(wide) > width(short));
+  assert.match(wide, /PROJECTS WITH A LIVE DEMO/);
 });
 
 test('docking log copes with no merged PRs', () => {

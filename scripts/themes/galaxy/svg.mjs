@@ -685,13 +685,150 @@ export function footer(d, t, buildMs, files) {
   return frame({ h, t, title: `Regenerated ${stamp} UTC`, body: svgBody, defs, css, seed: hash(d.login) + 61 });
 }
 
-// ── placeholders until the later phases land ────────────────────────────────
-// Each keeps the required export so loadTheme() accepts the theme.
-function placeholder(t, title, h = 120, seed = 1) {
-  const svgBody = `${label(W / 2, h / 2 - 4, 'GALAXY THEME · IN PROGRESS', 'middle', 'acc', 11)}
-<text x="${W / 2}" y="${h / 2 + 18}" text-anchor="middle" class="dim" style="font-size:13px">${esc(title)}</text>`;
-  return frame({ h, t, title: `${title} (Galaxy theme, in progress)`, body: svgBody, seed });
+// ── ask mission control: "query my profile" ─────────────────────────────────
+const MCH = 0.6; // monospace advance per px of font-size
+const SQL_KW = /(\b(?:EXPLAIN|ANALYZE|SELECT|FROM|WHERE|GROUP BY|ORDER BY|LIMIT|DESC|ASC|AND|OR|NOT|IS|NULL|AS|JOIN|ON|COUNT|SUM|AVG|MIN|MAX|DISTINCT|LIKE|IN)\b)/i;
+const cell = (v) => (v === null || v === undefined ? 'NULL' : typeof v === 'number' ? String(Math.round(v * 100) / 100) : String(v));
+
+// uplink antenna: a mast with a dish and two signal arcs, drawn at (cx, cy)
+const antenna = (cx, cy, color) => `<path d="M ${cx - 5} ${cy + 8} L ${cx} ${cy - 2} L ${cx + 5} ${cy + 8} M ${cx - 3.5} ${cy + 4} H ${cx + 3.5}" fill="none" stroke="${color}" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="${cx}" cy="${cy - 3}" r="2" fill="${color}"/>
+<path d="M ${cx - 5} ${cy - 8} A 7 7 0 0 1 ${cx + 5} ${cy - 8} M ${cx - 8.5} ${cy - 11} A 12 12 0 0 1 ${cx + 8.5} ${cy - 11}" fill="none" stroke="${color}" stroke-width="1.4" stroke-linecap="round"/>`;
+
+export function queryButton(name, t) {
+  const text = name.toUpperCase(), h = 36, tag = 38;
+  const tw = measure(text, 12, 700, 1.2);
+  const w = Math.ceil(tag + 14 + tw + 16);
+  const svgBody = `<rect x="0.75" y="0.75" width="${w - 1.5}" height="${h - 1.5}" rx="8" fill="${t.panel}" stroke="${t.accent}" stroke-width="1.5"/>
+<path d="M 8.75 0.75 H ${tag} V ${h - 0.75} H 8.75 A 8 8 0 0 1 0.75 ${h - 8.75} V 8.75 A 8 8 0 0 1 8.75 0.75 Z" fill="${t.accent}"/>
+${antenna(tag / 2, h / 2 + 2, t.onAccent)}
+<text x="${tag + 14}" y="22.5" style="font-size:12px;font-weight:700;letter-spacing:1.2px;fill:${t.fg}">${esc(text)}</text>`;
+  return chip(w, h, `Ask mission control: ${name}`, svgBody);
 }
 
-export const queryButton = (name, t) => placeholder(t, `Ask mission control: ${name}`, 48);
-export const queryResult = (q, t) => placeholder(t, 'Telemetry received', 200);
+/** A ground station sending a beam towards the console, centred on (cx, by). */
+function station(cx, by, t) {
+  const s = t.fg, so = 0.85;
+  return `<g>
+<path d="M ${cx - 34} ${by - 62} A 40 40 0 0 0 ${cx + 18} ${by - 10} Z" fill="${t.panel}" stroke="${s}" stroke-opacity="${so}" stroke-width="1.6"/>
+<path d="M ${cx - 26} ${by - 55} A 30 30 0 0 0 ${cx + 11} ${by - 18}" fill="none" stroke="${s}" stroke-opacity=".3"/>
+<line x1="${cx - 8}" y1="${by - 36}" x2="${cx + 14}" y2="${by - 58}" stroke="${s}" stroke-opacity="${so}" stroke-width="1.6"/>
+<circle cx="${cx + 16}" cy="${by - 60}" r="4" fill="${t.accent}" class="pulse"/>
+<path d="M ${cx - 6} ${by - 26} L ${cx - 16} ${by} M ${cx - 6} ${by - 26} L ${cx + 4} ${by}" stroke="${s}" stroke-opacity="${so}" stroke-width="1.6" fill="none"/>
+<line x1="${cx - 30}" y1="${by}" x2="${cx + 18}" y2="${by}" stroke="${s}" stroke-opacity="${so}" stroke-width="1.6"/>
+${[0, 1, 2].map((i) => `<path d="M ${cx + 26 + i * 12} ${by - 76 - i * 8} A ${18 + i * 12} ${18 + i * 12} 0 0 1 ${cx + 34 + i * 16} ${by - 52 + i * 2}" fill="none" stroke="${t.accent}" stroke-width="1.6" stroke-linecap="round" class="beam" style="animation-delay:${(i * 0.3).toFixed(1)}s"/>`).join('')}
+</g>`;
+}
+
+/** The last visitor query, received on a console screen. `q` comes from scripts/query.mjs. */
+export function queryResult(q, t) {
+  const X = 32, R = W - 32, ok = !q.error;
+  const SL = 236, SR = R, FS = 13.5, cw = FS * MCH, IX = SL + 26, IR = SR - 26;
+  const sql = String(q.sql ?? '');
+
+  // the uplink: the SQL, wrapped onto at most two lines
+  const maxChars = Math.floor((IR - IX - 16) / cw);
+  const lines = [''];
+  for (const wd of sql.split(/\s+/)) {
+    const cur = lines[lines.length - 1];
+    if ((cur + ' ' + wd).trim().length > maxChars && cur) lines.push(wd);
+    else lines[lines.length - 1] = (cur + ' ' + wd).trim();
+  }
+  if (lines.length > 2) { lines.length = 2; lines[1] = clip(lines[1] + ' …', maxChars); }
+  const hl = (s) => s.split(SQL_KW).map((p, i) => (i % 2 ? `<tspan style="fill:${t.accent};font-weight:700">${esc(p)}</tspan>` : esc(p))).join('');
+
+  const top = 72, barH = 30;
+  let y = top + barH + 32;
+  let content = label(IX, y, 'UPLINK', 'start', 'acc');
+  y += 26;
+  content += lines.map((l, i) => {
+    const prompt = i === 0 ? `<tspan class="dim">&gt; </tspan>` : '<tspan>  </tspan>';
+    const cursor = i === lines.length - 1 ? `<rect x="${(IX + (l.length + 2) * cw + 3).toFixed(1)}" y="${y - 12}" width="${(cw * 0.9).toFixed(1)}" height="15" fill="${t.accent}" class="blink"/>` : '';
+    const el = `<text x="${IX}" y="${y}" class="m">${prompt}${hl(l)}</text>${cursor}`;
+    y += 21;
+    return el;
+  }).join('');
+  content += `<line x1="${IX}" x2="${IR}" y1="${y - 6}" y2="${y - 6}" stroke="${t.line}" stroke-opacity="${t.lineOp + 0.06}" stroke-dasharray="2 4"/>`;
+  y += 22;
+
+  content += label(IX, y, 'DOWNLINK', 'start', 'acc');
+  if (!ok) {
+    y += 34;
+    content += `<text x="${IX}" y="${y}" style="font-size:24px;font-weight:700;letter-spacing:2px;fill:${t.red}">SIGNAL LOST</text>`;
+    y += 28;
+    content += `<text x="${IX}" y="${y}">${esc(clipW(q.error.message ?? 'Unknown error', IR - IX, 14))}</text>`;
+    y += 22;
+    if (q.error.hint) { content += `<text x="${IX}" y="${y}" class="dim">Hint: ${esc(clipW(q.error.hint, IR - IX - 40, 14))}</text>`; y += 22; }
+  } else {
+    y += 30;
+    const cols = (q.columns ?? []).slice(0, 6);
+    const shown = (q.rows ?? []).slice(0, 8);
+    const avail = Math.floor((IR - IX) / cw);
+    const cap = cols.length <= 2 ? Math.floor(avail / Math.max(1, cols.length)) - 3 : 40;
+    const widths = cols.map((c) => Math.min(cap, Math.max(c.length, ...shown.map((r) => cell(r[c]).length))));
+    const scale = Math.min(1, avail / Math.max(1, widths.reduce((s, w) => s + w + 3, 0)));
+    const cws = widths.map((w) => Math.max(4, Math.floor(w * scale)));
+    const xs = [];
+    let x = IX;
+    for (const w of cws) { xs.push(x); x += (w + 3) * cw; }
+    const isNum = cols.map((c) => shown.length > 0 && shown.every((r) => typeof r[c] === 'number' || r[c] === null));
+    const colX = (i) => (isNum[i] ? xs[i] + cws[i] * cw : xs[i]);
+    const anchor = (i) => (isNum[i] ? ' text-anchor="end"' : '');
+    content += cols.map((c, i) => `<text x="${colX(i)}" y="${y}"${anchor(i)} class="m" style="font-weight:700;fill:${t.accent}">${esc(clip(c, cws[i]))}</text>`).join('');
+    y += 8;
+    content += `<line x1="${IX}" x2="${IR}" y1="${y}" y2="${y}" stroke="${t.fg}" stroke-opacity=".3"/>`;
+    y += 20;
+    shown.forEach((r, ri) => {
+      content += `<g style="animation: fade .3s ease-out ${(0.7 + ri * 0.08).toFixed(2)}s backwards">`
+        + (ri % 2 ? '' : `<rect x="${IX - 8}" y="${y - 15}" width="${IR - IX + 16}" height="21" rx="3" fill="${t.accent}" fill-opacity=".08"/>`)
+        + cols.map((c, i) => `<text x="${colX(i)}" y="${y}"${anchor(i)} class="m${r[c] === null ? ' dim' : ''}">${esc(clip(cell(r[c]), cws[i]))}</text>`).join('')
+        + '</g>';
+      y += 21;
+    });
+    if (!shown.length) { content += `<text x="${IX}" y="${y}" class="dim">No rows matched.</text>`; y += 21; }
+    const total = q.rows?.length ?? 0;
+    const more = total > shown.length ? `, ${total - shown.length} more not shown` : '';
+    content += label(IX, y + 8, `${plural(total, 'row')}${more}`.toUpperCase(), 'start', 'dim', 11);
+    y += 24;
+  }
+  const bottom = Math.max(y + 12, top + 230);
+
+  // the console: a screen with a title bar and faint scanlines
+  const screen = `<g class="power">
+${panel(t, SL, top, SR - SL, bottom - top, 10)}
+<rect x="${SL}" y="${top}" width="${SR - SL}" height="${bottom - top}" rx="10" fill="url(#scan)"/>
+<rect x="${SL + 0.5}" y="${top + 0.5}" width="${SR - SL - 1}" height="${bottom - top - 1}" rx="10" fill="none" stroke="${t.accent}" stroke-opacity=".55"/>
+<line x1="${SL}" x2="${SR}" y1="${top + barH}" y2="${top + barH}" stroke="${t.line}" stroke-opacity="${t.lineOp + 0.04}"/>
+${[0, 1, 2].map((i) => `<circle cx="${SL + 18 + i * 14}" cy="${top + barH / 2}" r="4" fill="${[t.red, t.accent, t.go][i]}" opacity=".85"/>`).join('')}
+${label(SR - 18, top + barH / 2 + 4, 'QUERYLENS · MISSION CONSOLE', 'end', 'dim', 10)}
+${content}
+</g>`;
+
+  const status = ok ? 'TELEMETRY RECEIVED' : 'SIGNAL LOST';
+  const sc = ok ? t.go : t.red;
+  const sw = measure(status, 11.5, 700, 1.5) + 40;
+  const stY = top + 170;
+  const who = q.author ? `uplink from @${q.author}` : 'uplink from the owner';
+  const stages = q.stages?.length ? `: ${q.stages.join(' → ')}` : '';
+  const h = bottom + 48;
+  const svgBody = `${heading(t, X, 40, 'ASK MISSION CONTROL', 'the last query a visitor beamed up to QueryLens')}
+<g transform="translate(${(R - sw).toFixed(1)} 20)">
+  <rect width="${sw.toFixed(1)}" height="28" rx="14" fill="${sc}" fill-opacity=".14" stroke="${sc}"/>
+  <circle cx="16" cy="14" r="4.5" fill="${sc}" class="pulse"/>
+  <text x="28" y="18.5" style="font-size:11.5px;font-weight:700;letter-spacing:1.5px;fill:${sc}">${status}</text>
+</g>
+${station(X + 92, stY, t)}
+<text x="${X + 92}" y="${stY + 30}" text-anchor="middle" class="dim" style="font-size:13px">${esc(clipW(who, 190, 13))}</text>
+${screen}
+<text x="${X}" y="${h - 16}" class="dim" style="font-size:12.5px">${esc(clipW(`${who} · ${String(q.at ?? '').slice(0, 16).replace('T', ' ')} UTC · answered by QueryLens${stages} in ${(q.ms ?? 0).toFixed(1)} ms`, R - X, 12.5))}</text>`;
+  const defs = `<pattern id="scan" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="1" fill="${t.fg}" opacity="${t.mode === 'dark' ? 0.035 : 0.04}"/></pattern>`;
+  const css = `.m { font-family: ${MONO}; font-size: ${FS}px; fill: ${t.fg}; white-space: pre; }
+.power { transform-box: fill-box; transform-origin: center; animation: power .6s cubic-bezier(.3,.6,.3,1) .15s backwards; }
+@keyframes power { 0% { transform: scale(1, .01); opacity: 0; } 40% { transform: scale(1, .01); opacity: 1; } }
+.blink { animation: blink 1.1s steps(1) infinite; } @keyframes blink { 50% { opacity: 0; } }
+.beam { animation: beam 1.8s ease-in-out infinite; } @keyframes beam { 0%, 100% { opacity: .15; } 50% { opacity: 1; } }`;
+  const alt = ok
+    ? `Ask mission control: the last visitor query, ${sql}, returned ${plural(q.rows?.length ?? 0, 'row')}.`
+    : `Ask mission control: the last visitor query, ${sql}, failed: ${q.error.message}`;
+  return frame({ h, t, title: alt, body: svgBody, defs, css, seed: 71 });
+}
