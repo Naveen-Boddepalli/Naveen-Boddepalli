@@ -8,7 +8,7 @@
 // from the data (spectral.mjs), so the accent colour can change between builds.
 
 import { readFileSync } from 'node:fs';
-import { esc } from '../common.mjs';
+import { esc, clip, ago } from '../common.mjs';
 import { chart, classify } from './spectral.mjs';
 
 const BASE = {
@@ -54,6 +54,14 @@ export function measure(text, size, weight = 700, spacing = 0) {
 /** Largest font size <= `size` at which `text` fits in `maxW`. */
 export const fit = (text, maxW, size, weight = 700, spacing = 0) =>
   Math.min(size, Math.floor((size * (maxW - spacing * [...String(text)].length)) / Math.max(1, measure(text, size, weight))));
+
+/** `text` cut with an ellipsis so it fits in `maxW` at a fixed size. */
+export function clipW(text, maxW, size, weight = 400) {
+  let s = String(text);
+  if (measure(s, size, weight) <= maxW) return s;
+  while (s.length > 1 && measure(`${s}…`, size, weight) > maxW) s = s.slice(0, -1);
+  return `${s.trimEnd()}…`;
+}
 
 // ── background: seeded star field, nebula (dark) or atlas grid (light) ──────
 const hash = (s) => [...String(s)].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) >>> 0, 2166136261);
@@ -115,7 +123,7 @@ ${defs}
 </defs>
 <g clip-path="url(#edge)">
 <rect width="${w}" height="${h}" fill="${t.bg}"/>
-${blob(0)}${blob(1)}
+${h >= 150 ? blob(0) + blob(1) : ''}
 ${atlasGrid(w, h, t)}
 ${starField(w, h, t, seed)}
 </g>
@@ -212,7 +220,7 @@ ${label(CX, h - 50, 'RE-CHARTED FROM GITHUB EVERY 6 HOURS', 'middle')}
 <rect x="${PL}" y="${PT + 14}" width="3" height="22" fill="${t.accent}"/>
 ${label(PX, PT + 30, `CATALOGUE ENTRY · ${initials(d.name)} ${d.year}`, 'start', 'acc', 11)}
 <text x="${PX}" y="${PT + 74}" style="font-size:${fit(d.name, CW, 34)}px;font-weight:700">${esc(d.name)}</text>
-<text x="${PX}" y="${PT + 98}" class="dim" style="font-size:${fit(d.role, CW, 14, 400)}px">${esc(d.role)}</text>
+<text x="${PX}" y="${PT + 98}" class="dim" style="font-size:${fit(d.role ?? "", CW, 14, 400)}px">${esc(d.role ?? "")}</text>
 <g transform="translate(${PX} ${PT + 114})">
   <rect x="0.5" y="0.5" width="${badgeW}" height="28" rx="14" fill="none" stroke="${available ? t.go : t.dim}" stroke-opacity=".9"/>
   <circle cx="16" cy="14.5" r="4.5" fill="${available ? t.go : t.dim}" class="${available ? 'pulse' : ''}"/>
@@ -239,6 +247,212 @@ ${label(PX + 20, divY + 26, `${c.cls.letter}-CLASS · ${c.cls.colour.toUpperCase
   return frame({ h, t, title: alt, body: system + panel, defs, css, seed });
 }
 
+// ── section bits ────────────────────────────────────────────────────────────
+const DAY = 86400000;
+const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+const fmt = (v) => (typeof v === 'number' ? v.toLocaleString('en-US') : String(v ?? '-'));
+
+/** Section heading: bold title with a small dim kicker after it. */
+function heading(t, x, y, title, kicker = '') {
+  const tw = measure(title, 22, 700, 1);
+  return `<text x="${x}" y="${y}" style="font-size:22px;font-weight:700;letter-spacing:1px">${esc(title)}</text>
+${kicker ? `<text x="${Math.ceil(x + tw + 14)}" y="${y - 1}" class="dim" style="font-size:13px">${esc(kicker)}</text>` : ''}`;
+}
+
+/** A translucent console panel, so rows and tiles sit above the star field. */
+const panel = (t, x, y, w, h, rx = 8) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" fill="${t.panel}" fill-opacity="${t.mode === 'dark' ? 0.78 : 0.86}"/>
+<rect x="${x + 0.5}" y="${y + 0.5}" width="${w - 1}" height="${h - 1}" rx="${rx}" fill="none" stroke="${t.line}" stroke-opacity="${t.lineOp + 0.04}"/>`;
+
+// four-point star, drawn so it doesn't depend on a font
+const sparkle = (x, y, r, color, extra = '') =>
+  `<path d="M ${x} ${y - r} Q ${x} ${y} ${x + r} ${y} Q ${x} ${y} ${x} ${y + r} Q ${x} ${y} ${x - r} ${y} Q ${x} ${y} ${x} ${y - r} Z" fill="${color}"${extra}/>`;
+
+// small "go there" arrow
+const arrow = (x, y, color) =>
+  `<path d="M ${x} ${y + 7} L ${x + 7} ${y} M ${x + 2} ${y} H ${x + 7} V ${y + 5}" fill="none" stroke="${color}" stroke-width="1.6" stroke-linecap="round"/>`;
+
+/** Apparent magnitude from GitHub stars: brighter (lower) with more stars, 6.0 for none. */
+export const magnitude = (stars) => Math.max(-1.5, 6 - 2.5 * Math.log10(1 + Math.max(0, stars)));
+
+// ── star catalogue: one clickable entry per pinned repo ─────────────────────
+// Column x positions shared by the header and every row.
+const COL = { num: 32, name: 124, lang: 560, signal: 716, key: 862 };
+
+export function resultHeader(d, t) {
+  const h = 66;
+  const body = `${heading(t, COL.num, 34, 'STAR CATALOGUE', 'pinned repos · open an entry to read its source')}
+${label(COL.num, 58, 'ENTRY')}${label(COL.name, 58, 'STAR')}${label(COL.lang, 58, 'SPECTRUM')}${label(COL.signal, 58, 'LAST SIGNAL')}${label(COL.key, 58, 'DOCKING PORT')}`;
+  return frame({ h, t, title: 'Star catalogue: pinned projects', body, seed: hash(d.login) + 11 });
+}
+
+export function resultRow(r, i, t, now = new Date()) {
+  const h = 70, delay = (0.1 + i * 0.1).toFixed(2);
+  const days = Math.max(0, Math.floor((now - new Date(r.pushedAt)) / DAY));
+  const fresh = days <= 14 ? t.go : days <= 60 ? t.accent : t.dim;
+  const mag = magnitude(r.stars);
+  const tint = r.lang?.color || t.accent;
+  const glyphR = Math.round((5 + (6 - mag) * 1.1) * 10) / 10; // 5 for no stars, bigger as it brightens
+  const name = clip(r.name, 34);
+  const nameSize = Math.min(19, fit(name, 400, 19));
+  const nameW = measure(name, nameSize);
+  const starCount = r.stars > 0
+    ? `${sparkle(COL.name + nameW + 16, 25, 6, t.accent)}<text x="${COL.name + nameW + 26}" y="30" class="acc" style="font-size:13px;font-weight:700">${r.stars}</text>`
+    : '';
+  const spectrum = r.lang
+    ? `<circle cx="${COL.lang + 5}" cy="35" r="5" fill="${r.lang.color || t.dim}"/><text x="${COL.lang + 17}" y="40" style="font-size:14px">${esc(clip(r.lang.name, 16))}</text>`
+    : `<text x="${COL.lang}" y="40" class="dim" style="font-size:14px">-</text>`;
+  const live = Boolean(r.demo);
+  const c = live ? t.accent : t.dim, pillText = live ? 'LIVE DEMO' : 'SOURCE';
+  const pillW = 108, px = COL.key, textW = measure(pillText, 11, 700, 1.5);
+  const pill = `<rect x="${px}" y="22" width="${pillW}" height="26" rx="13" fill="${c}" fill-opacity="${live ? 0.14 : 0}" stroke="${c}"/>
+<text x="${(px + (pillW - textW - 12) / 2).toFixed(1)}" y="39.5" style="font-size:11px;font-weight:700;letter-spacing:1.5px;fill:${c}">${pillText}</text>
+${arrow(px + (pillW + textW - 12) / 2 + 5, 28.5, c)}`;
+  const body = `
+<g style="animation: rise .45s ease-out ${delay}s backwards">
+  ${panel(t, 14, 5, W - 28, h - 10)}
+  <text x="${COL.num}" y="31" class="acc m" style="font-size:13px;font-weight:700">${esc(`#${String(i + 1).padStart(2, '0')}`)}</text>
+  <text x="${COL.num}" y="52" class="dim m" style="font-size:11.5px">mag ${mag.toFixed(1)}</text>
+  <circle cx="${COL.name - 26}" cy="35" r="${(glyphR * 2.2).toFixed(1)}" fill="url(#halo${i})"/>
+  ${sparkle(COL.name - 26, 35, glyphR, tint, ' class="twinkle"')}
+  <text x="${COL.name}" y="31" style="font-size:${nameSize}px;font-weight:700">${esc(name)}</text>
+  ${starCount}
+  <text x="${COL.name}" y="52" class="dim" style="font-size:13.5px">${esc(clipW(r.about, COL.lang - COL.name - 24, 13.5))}</text>
+  ${spectrum}
+  <circle cx="${COL.signal + 5}" cy="35" r="5" fill="${fresh}"${days <= 14 ? ' class="pulse"' : ''}/>
+  <text x="${COL.signal + 17}" y="40" style="font-size:14px">${esc(ago(r.pushedAt, now))}</text>
+  ${pill}
+</g>`;
+  const defs = `<radialGradient id="halo${i}"><stop offset="0" stop-color="${tint}" stop-opacity=".45"/><stop offset="1" stop-color="${tint}" stop-opacity="0"/></radialGradient>`;
+  const alt = `Catalogue entry ${i + 1}: ${r.name}. ${r.about}.${r.lang ? ` ${r.lang.name}.` : ''} ${plural(r.stars, 'star')}. Last pushed ${ago(r.pushedAt, now)}.${live ? ' Has a live demo.' : ''}`;
+  return frame({ h, t, title: alt, body, defs, seed: 101 + i });
+}
+
+export function resultFooter(d, t) {
+  const n = d.pinned.length;
+  const text = `${plural(n, 'star')} catalogued  ·  ${plural(d.ownRepos, 'public repo')}  ·  ${d.liveDemos} with live demos`.toUpperCase();
+  const body = `${label(COL.num, 28, text, 'start', 'dim', 11.5)}
+<circle cx="${COL.signal + 5}" cy="23.5" r="4" fill="${t.go}"/><text x="${COL.signal + 15}" y="28" class="dim" style="font-size:12px">≤ 14 d</text>
+<circle cx="${COL.signal + 70}" cy="23.5" r="4" fill="${t.accent}"/><text x="${COL.signal + 80}" y="28" class="dim" style="font-size:12px">≤ 60 d</text>`;
+  return frame({ h: 44, t, title: `${n} pinned projects`, body, seed: hash(d.login) + 12 });
+}
+
+// ── flight telemetry: stats as a console readout ────────────────────────────
+const ORDINAL_DAY = (now) => Math.floor((now - Date.UTC(now.getUTCFullYear(), 0, 0)) / DAY);
+
+/** Weekly contribution totals for the last `weeks` weeks, oldest first. */
+function weekly(calendar = [], weeks = 12) {
+  const days = calendar.slice(-weeks * 7);
+  return Array.from({ length: weeks }, (_, i) => days.slice(i * 7, i * 7 + 7).reduce((s, x) => s + x.count, 0));
+}
+
+function sparkline(values, x, y, w, h, t) {
+  if (values.length < 2) return '';
+  const max = Math.max(1, ...values), step = w / (values.length - 1);
+  const pts = values.map((v, i) => `${(x + i * step).toFixed(1)},${(y + h - (v / max) * h).toFixed(1)}`);
+  return `<polyline points="${pts.join(' ')}" fill="none" stroke="${t.accent}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" class="trace"/>
+<polygon points="${x},${y + h} ${pts.join(' ')} ${x + w},${y + h}" fill="${t.accent}" fill-opacity=".1"/>
+<circle cx="${(x + w).toFixed(1)}" cy="${pts.at(-1).split(',')[1]}" r="3" fill="${t.accent}" class="pulse"/>`;
+}
+
+export function stats(d, t) {
+  const X = 32, R = W - 32;
+  const now = new Date(d.generatedAt);
+  const tiles = [
+    ['CONTRIBUTIONS', d.contributions, `in ${d.year} on GitHub`],
+    ['COMMITS', d.commits, `commits in ${d.year}`],
+    ['DOCKINGS', d.upstream.prs, 'PRs merged into other projects'],
+    ['STATIONS VISITED', d.upstream.repos, 'other repos contributed to'],
+    ['BURN STREAK', plural(d.streak.current, 'day'), `daily streak · best ${d.streak.best} days`],
+    ['SIM RUNS', d.leetcodeSolved ?? '-', 'LeetCode problems solved'],
+  ];
+  const GAP = 16, TW = (R - X - GAP * 2) / 3, TH = 98, TOP = 70;
+  const tileEls = tiles.map(([k, v, sub], i) => {
+    const x = X + (i % 3) * (TW + GAP), y = TOP + Math.floor(i / 3) * (TH + GAP);
+    const val = fmt(v);
+    const spark = i === 0 ? sparkline(weekly(d.calendar), x + TW - 128, y + 30, 108, 40, t) : '';
+    return `<g style="animation: rise .45s ease-out ${(0.15 + i * 0.07).toFixed(2)}s backwards">
+${panel(t, x, y, TW, TH)}
+<rect x="${x}" y="${y + 14}" width="3" height="16" fill="${t.accent}"/>
+${label(x + 18, y + 27, k, 'start', 'acc')}
+<text x="${x + 18}" y="${y + 66}" style="font-size:${fit(val, TW - (spark ? 170 : 40), 34)}px;font-weight:700">${esc(val)}</text>
+<text x="${x + 18}" y="${y + 86}" class="dim" style="font-size:${fit(sub, TW - 36, 12.5, 400)}px">${esc(sub)}</text>
+${spark}
+</g>`;
+  }).join('\n');
+
+  // spectrum: the share of code by language as one segmented band
+  const langs = d.languages.filter((l) => l.share >= 0.01);
+  const rest = Math.max(0, 1 - langs.reduce((s, l) => s + l.share, 0));
+  const bands = rest >= 0.005 ? [...langs, { name: 'Other', color: t.dim, share: rest }] : langs;
+  const SY = TOP + TH * 2 + GAP + 54, BH = 20;
+  let bx = X;
+  const segs = bands.map((l, i) => {
+    const w = (R - X) * l.share;
+    const el = `<rect x="${bx.toFixed(1)}" y="${SY}" width="${Math.max(0, w - 2).toFixed(1)}" height="${BH}" fill="${l.color}" class="bar" style="animation-delay:${(0.6 + i * 0.08).toFixed(2)}s"/>`;
+    bx += w;
+    return el;
+  }).join('');
+  let lx = X;
+  const legend = bands.map((l, i) => {
+    const pct = `${Math.round(l.share * 100)}%`, nm = clip(l.name, 16);
+    const el = `<g style="animation: fade .4s ease-out ${(0.8 + i * 0.06).toFixed(2)}s backwards">
+<circle cx="${lx + 5}" cy="${SY + BH + 25}" r="5" fill="${l.color}"/>
+<text x="${lx + 16}" y="${SY + BH + 30}" style="font-size:13.5px">${esc(nm)} <tspan style="font-weight:700">${pct}</tspan></text></g>`;
+    lx += 16 + measure(`${nm} ${pct}`, 13.5, 400) + 26;
+    return el;
+  }).join('');
+  const h = SY + BH + 58;
+  const body = `${heading(t, X, 40, 'FLIGHT TELEMETRY', 'live readout from GitHub, refreshed every 6 hours')}
+${label(R, 39, `MISSION DAY ${ORDINAL_DAY(now)} · ${DAY_FMT.format(now).toUpperCase()}`, 'end')}
+${tileEls}
+${label(X, SY - 14, 'SPECTRUM', 'start', 'acc')}
+<text x="${X + measure('SPECTRUM', 10.5, 700, 2) + 12}" y="${SY - 14}" class="dim" style="font-size:12.5px">share of code by language</text>
+<clipPath id="band"><rect x="${X}" y="${SY}" width="${R - X}" height="${BH}" rx="${BH / 2}"/></clipPath>
+<g clip-path="url(#band)"><rect x="${X}" y="${SY}" width="${R - X}" height="${BH}" fill="${t.fg}" fill-opacity=".08"/>${segs}</g>
+${legend}`;
+  const css = `.bar { transform-box: fill-box; transform-origin: left center; animation: grow .7s cubic-bezier(.3,.6,.3,1) backwards; }
+@keyframes grow { from { transform: scaleX(0); } }
+.trace { stroke-dasharray: 400; animation: draw 1.6s ease-out .5s backwards; } @keyframes draw { from { stroke-dashoffset: 400; } }`;
+  const alt = `Flight telemetry, ${DAY_FMT.format(now)}: `
+    + tiles.map(([, v, sub]) => `${fmt(v)} ${sub}`).join(', ')
+    + `. Code by language: ${bands.map((l) => `${l.name} ${Math.round(l.share * 100)}%`).join(', ')}.`;
+  return frame({ h, t, title: alt, body, css, seed: hash(d.login) + 21 });
+}
+
+// ── docking log: merged PRs to other people's repos ─────────────────────────
+const docked = (x, y, t) => `<circle cx="${x}" cy="${y}" r="10" fill="${t.go}" fill-opacity=".14" stroke="${t.go}" stroke-width="1.3"/>
+<path d="M ${x - 4} ${y} L ${x - 1} ${y + 3.5} L ${x + 4.5} ${y - 3.5}" fill="none" stroke="${t.go}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>`;
+
+export function upstreamLog(d, t, limit = 8) {
+  const X = 32, R = W - 32, list = d.upstream.list.slice(0, limit), rowH = 36, top = 104;
+  const C = { date: X, ok: X + 130, repo: X + 162, title: X + 462 };
+  const rows = list.map((p, i) => {
+    const y = top + i * rowH;
+    const [yy, mm, dd] = p.merged.split('-');
+    const date = `${dd} ${MONTHS[Number(mm) - 1]} ${yy}`;
+    return `<g style="animation: rise .4s ease-out ${(0.1 + i * 0.07).toFixed(2)}s backwards">
+  ${i % 2 ? '' : `<rect x="${X - 12}" y="${y - 23}" width="${R - X + 24}" height="${rowH}" rx="6" fill="${t.panel}" fill-opacity="${t.mode === 'dark' ? 0.75 : 0.8}"/>`}
+  <text x="${C.date}" y="${y}" class="dim m" style="font-size:12.5px">${esc(date)}</text>
+  ${docked(C.ok, y - 5, t)}
+  <text x="${C.repo}" y="${y}" style="font-size:14.5px;font-weight:700">${esc(clipW(p.repo, C.title - C.repo - 20, 14.5, 700))}</text>
+  <text x="${C.title}" y="${y}" style="font-size:14px">${esc(clipW(p.title, R - 60 - C.title, 14))}</text>
+  <text x="${R}" y="${y}" text-anchor="end" class="dim m" style="font-size:12.5px">#${esc(p.number)}</text>
+</g>`;
+  }).join('\n');
+  const empty = list.length ? '' : `<text x="${X}" y="${top}" class="dim">No dockings logged yet.</text>`;
+  const footY = top + Math.max(1, list.length) * rowH;
+  const more = d.upstream.prs > list.length ? `  ·  latest ${list.length} shown` : '';
+  const body = `${heading(t, X, 40, 'DOCKING LOG', 'pull requests merged into other people\'s projects')}
+${label(C.date, 70, 'DOCKED')}${label(C.ok, 70, 'OK', 'middle')}${label(C.repo, 70, 'STATION')}${label(C.title, 70, 'PAYLOAD')}${label(R, 70, 'PR', 'end')}
+<line x1="${X}" x2="${R}" y1="78" y2="78" stroke="${t.line}" stroke-opacity="${t.lineOp + 0.06}"/>
+${rows}${empty}
+${label(X, footY + 4, `${plural(d.upstream.prs, 'docking')} at ${plural(d.upstream.repos, 'station')}${more}`.toUpperCase(), 'start', 'dim', 11.5)}`;
+  const alt = `Docking log: ${d.upstream.prs} merged pull requests to ${d.upstream.repos} other projects. `
+    + list.map((p) => `${p.repo}: ${p.title} (merged ${p.merged})`).join('; ');
+  return frame({ h: footY + 26, t, title: alt, body, seed: hash(d.login) + 31 });
+}
+
 // ── placeholders until the later phases land ────────────────────────────────
 // Each keeps the required export so loadTheme() accepts the theme.
 function placeholder(t, title, h = 120, seed = 1) {
@@ -247,11 +461,6 @@ function placeholder(t, title, h = 120, seed = 1) {
   return frame({ h, t, title: `${title} (Galaxy theme, in progress)`, body, seed });
 }
 
-export const resultHeader = (d, t) => placeholder(t, 'Star catalogue header', 66);
-export const resultRow = (r, i, t) => placeholder(t, `Star catalogue: ${r.name}`, 84, i + 2);
-export const resultFooter = (d, t) => placeholder(t, 'Star catalogue footer', 66);
-export const stats = (d, t) => placeholder(t, 'Flight telemetry', 200);
-export const upstreamLog = (d, t) => placeholder(t, 'Docking log', 160);
 export const linkButton = (name, t) => placeholder(t, `Comms channel: ${name}`, 48);
 export const queryButton = (name, t) => placeholder(t, `Ask mission control: ${name}`, 48);
 export const queryResult = (q, t) => placeholder(t, 'Telemetry received', 200);

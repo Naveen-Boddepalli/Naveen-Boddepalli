@@ -2,7 +2,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { classify, chart, CLASSES, PLANETS, DESIGNATIONS } from './themes/galaxy/spectral.mjs';
-import { THEMES, prepare, hero } from './themes/galaxy/svg.mjs';
+import {
+  THEMES, prepare, hero, magnitude, resultHeader, resultRow, resultFooter, stats, upstreamLog,
+} from './themes/galaxy/svg.mjs';
 import { ATTRIBUTES } from './ratings.mjs';
 import { normalize } from './data.mjs';
 import { sampleResponse } from './sample.mjs';
@@ -67,12 +69,34 @@ test('prepare sets the class accent on both modes', () => {
   assert.equal(t.light.accent, cls.light);
 });
 
-test('hero is deterministic and self-contained', () => {
+test('magnitude brightens with stars and stays in range', () => {
+  assert.equal(magnitude(0), 6);
+  assert.ok(magnitude(10) < magnitude(1));
+  assert.ok(magnitude(1e9) >= -1.5);
+});
+
+test('every Phase 1–2 image is deterministic and self-contained', () => {
   const t = prepare(sample, cfg, now);
-  for (const mode of ['dark', 'light']) {
-    const a = hero(sample, t[mode], cfg), b = hero(sample, t[mode], cfg);
-    assert.equal(a, b, `${mode} differs between renders`);
-    assert.doesNotMatch(a, /(href|src)="https?:/, `${mode} makes an external request`);
-    assert.ok(Buffer.byteLength(a) < 100_000, `${mode} is ${Buffer.byteLength(a)} bytes`);
+  const renders = {
+    hero: (m) => hero(sample, m, cfg),
+    header: (m) => resultHeader(sample, m),
+    row: (m) => resultRow(sample.pinned[0], 0, m, now),
+    footer: (m) => resultFooter(sample, m),
+    stats: (m) => stats(sample, m),
+    upstream: (m) => upstreamLog(sample, m),
+  };
+  for (const [name, render] of Object.entries(renders)) {
+    for (const mode of ['dark', 'light']) {
+      const a = render(t[mode]), b = render(t[mode]);
+      assert.equal(a, b, `${name} ${mode} differs between renders`);
+      assert.doesNotMatch(a, /(href|src)="https?:/, `${name} ${mode} makes an external request`);
+      assert.doesNotMatch(a, /NaN|undefined/, `${name} ${mode} has a broken value`);
+      assert.ok(Buffer.byteLength(a) < 100_000, `${name} ${mode} is ${Buffer.byteLength(a)} bytes`);
+    }
   }
+});
+
+test('docking log copes with no merged PRs', () => {
+  const none = { ...sample, upstream: { prs: 0, repos: 0, list: [] } };
+  assert.match(upstreamLog(none, THEMES.dark), /No dockings logged yet/);
 });
