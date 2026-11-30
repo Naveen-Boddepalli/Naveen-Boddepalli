@@ -10,6 +10,7 @@
 import { readFileSync } from 'node:fs';
 import { esc, clip, ago } from '../common.mjs';
 import { chart, classify } from './spectral.mjs';
+import { spiralPoints, project, levels } from './spiral.mjs';
 
 const BASE = {
   dark: {
@@ -453,15 +454,244 @@ ${label(X, footY + 4, `${plural(d.upstream.prs, 'docking')} at ${plural(d.upstre
   return frame({ h: footY + 26, t, title: alt, body, seed: hash(d.login) + 31 });
 }
 
+// ── orbital map: the stack as bodies on four rings ──────────────────────────
+// Brand colours for the bodies. Unknown names get the class accent; config
+// items can also be { name, color }.
+const BRAND = {
+  'Git': '#F05032', 'PostgreSQL': '#4169E1', 'MongoDB': '#47A248', 'GitHub Actions': '#2088FF',
+  'Vercel': '#111111', 'React': '#61DAFB', 'Next.js': '#111111', 'FastAPI': '#009688',
+  'Python': '#3776AB', 'TypeScript': '#3178C6', 'C++': '#00599C', 'JavaScript': '#F7DF1E',
+  'Node.js': '#5FA04E', 'Express': '#111111', 'LangChain': '#1C3C3C', 'LangGraph': '#1C3C3C',
+  'Groq': '#F55036', 'Hugging Face': '#FFD21E', 'FAISS': '#0467DF', 'Docker': '#2496ED', 'Rust': '#DEA584',
+};
+
+const luminance = (hex) => {
+  const n = parseInt(hex.slice(1), 16);
+  return [n >> 16, (n >> 8) & 255, n & 255].reduce((s, v, i) => {
+    const c = v / 255, lin = c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    return s + lin * [0.2126, 0.7152, 0.0722][i];
+  }, 0);
+};
+
+function bodyOf(entry, t) {
+  const e = typeof entry === 'string' ? { name: entry } : entry;
+  let color = e.color ?? BRAND[e.name] ?? t.accent;
+  // near-black brands would vanish in deep space: give them a cool grey
+  if (t.mode === 'dark' && luminance(color) < 0.06) color = '#9aa0c8';
+  return { name: e.name, color };
+}
+
+/** cfg.galaxy.orbits, else the Wizarding cabinet or the Matchday stack regrouped. */
+export function rings(cfg = {}) {
+  if (cfg.galaxy?.orbits?.length) return cfg.galaxy.orbits;
+  if (cfg.wizarding?.cabinet?.length) return cfg.wizarding.cabinet.map((s) => ({ ring: s.shelf, items: s.items }));
+  const s = cfg.matchday?.stack ?? {};
+  return [
+    { ring: 'Languages', items: s.fwd ?? [] },
+    { ring: 'Frameworks', items: s.mid ?? [] },
+    { ring: 'Data, cloud & CI', items: [...(s.gk ?? []), ...(s.def ?? [])] },
+    { ring: 'Outer belt', items: s.bench ?? [] },
+  ].filter((x) => x.items.length);
+}
+
+/**
+ * Start angle (degrees) for `n` evenly spaced bodies: clear of the ring's
+ * bottom, where its name plate sits, and as close as possible to `pref`, so
+ * neighbouring rings don't line their bodies up in one row.
+ */
+export function startAngle(n, pref = 0) {
+  const span = 360 / n;
+  const gapAt = (a) => Math.min(...Array.from({ length: n }, (_, j) => Math.abs((((a + span * j) % 360) + 360) % 360 - 90)));
+  const angles = Array.from({ length: Math.ceil(span) }, (_, a) => a);
+  const need = Math.min(28, Math.max(...angles.map(gapAt)));
+  const circ = (a) => Math.min(Math.abs(a - pref), span - Math.abs(a - pref));
+  return angles.filter((a) => gapAt(a) >= need).sort((a, b) => circ(a) - circ(b) || a - b)[0];
+}
+
+export function orbits(d, t, cfg = {}) {
+  const rs = rings(cfg).slice(0, 4);
+  const CX = W / 2, CY = 248, SQ = 0.42, RX0 = 110, DRX = 80;
+  const ringEls = [], bodyEls = [], labelEls = [];
+  rs.forEach((ring, ri) => {
+    const rx = RX0 + ri * DRX, ry = rx * SQ;
+    ringEls.push(`<ellipse cx="${CX}" cy="${CY}" rx="${rx}" ry="${ry.toFixed(1)}" fill="none" stroke="${t.fg}" stroke-opacity="${t.mode === 'dark' ? 0.24 : 0.32}" stroke-dasharray="3 6" class="flow" style="animation-duration:${(18 + ri * 6)}s"/>`);
+    const plateText = ring.ring.toUpperCase(), plateW = Math.ceil(measure(plateText, 10, 700, 2) + 20);
+    labelEls.push(`<rect x="${(CX - plateW / 2).toFixed(1)}" y="${(CY + ry - 9).toFixed(1)}" width="${plateW}" height="18" rx="9" fill="${t.panel}" stroke="${t.line}" stroke-opacity="${t.lineOp + 0.06}"/>
+${label(CX, (CY + ry + 4).toFixed(1), plateText, 'middle', 'acc', 10)}`);
+    const items = ring.items.map((e) => bodyOf(e, t)), n = items.length;
+    const a0 = n ? startAngle(n, (ri * 23) % (360 / n)) : 0;
+    items.forEach((p, j) => {
+      const deg = a0 + (360 * j) / n, rad = (deg * Math.PI) / 180;
+      const x = CX + rx * Math.cos(rad), y = CY + ry * Math.sin(rad);
+      // label on the outer side, unless it would run off the image
+      const lw = measure(p.name, 13);
+      let right = Math.cos(rad) >= 0;
+      if (right && x + 14 + lw > W - 16) right = false;
+      else if (!right && x - 14 - lw < 16) right = true;
+      bodyEls.push(`<g style="animation: fade .5s ease-out ${(0.3 + ri * 0.15 + j * 0.05).toFixed(2)}s backwards">
+<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="11" fill="${p.color}" opacity=".18"/>
+<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="6.5" fill="${p.color}" stroke="${t.panel}" stroke-width="1.5"/>
+<text x="${(x + (right ? 14 : -14)).toFixed(1)}" y="${(y + 4.5).toFixed(1)}" text-anchor="${right ? 'start' : 'end'}" style="font-size:13px;font-weight:700">${esc(p.name)}</text>
+</g>`);
+    });
+  });
+  const outer = RX0 + (rs.length - 1) * DRX;
+  const h = Math.ceil(CY + outer * SQ + 40);
+  const svgBody = `${heading(t, 32, 42, 'ORBITAL MAP', 'my stack, ringed by what it does')}
+${ringEls.join('\n')}
+<circle cx="${CX}" cy="${CY}" r="70" fill="url(#mapGlow)"/>
+<circle cx="${CX}" cy="${CY}" r="22" fill="${t.accent}"/>
+<circle cx="${CX}" cy="${CY}" r="22" fill="url(#mapCore)"/>
+<text x="${CX}" y="${CY + 4}" text-anchor="middle" style="font-size:11px;font-weight:700;letter-spacing:1px;fill:${t.onAccent}">${esc(initials(d.name))}</text>
+${labelEls.join('\n')}
+${bodyEls.join('\n')}`;
+  const defs = `<radialGradient id="mapGlow"><stop offset=".25" stop-color="${t.accent}" stop-opacity="${t.mode === 'dark' ? 0.4 : 0.25}"/><stop offset="1" stop-color="${t.accent}" stop-opacity="0"/></radialGradient>
+<radialGradient id="mapCore" cx=".38" cy=".35" r=".7"><stop offset="0" stop-color="#fff" stop-opacity="${t.mode === 'dark' ? 0.55 : 0.25}"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>`;
+  const css = `.flow { animation: flow 20s linear infinite; } @keyframes flow { to { stroke-dashoffset: -90; } }`;
+  const alt = `My tech stack as an orbital map: ${rs.map((r) => `${r.ring}: ${r.items.map((e) => e.name ?? e).join(', ')}`).join('; ')}.`;
+  return frame({ h, t, title: alt, body: svgBody, defs, css, seed: hash(d.login) + 41 });
+}
+
+// ── the galaxy: last year's contributions on two spiral arms ────────────────
+// Oldest day at the core, today at the rim. Empty days are faint dust; active
+// days are stars in four sizes (quartiles of active days), the busiest twinkle.
+const STAR_LV = [
+  { r: 1.1, op: 0.22 }, { r: 1.7, op: 0.55 }, { r: 2.2, op: 0.75 }, { r: 2.8, op: 0.95 }, { r: 3.5, op: 1 },
+];
+
+function galaxyDefs(t) {
+  return STAR_LV.map((s, lv) => {
+    const fill = lv >= 3 ? t.accent : t.fg;
+    const halo = lv === 4 ? `<circle r="${s.r * 2.6}" fill="${t.accent}" opacity=".22"/>` : '';
+    return `<g id="s${lv}">${halo}<circle r="${s.r}" fill="${fill}" opacity="${s.op}"/></g>`;
+  }).join('\n')
+    + `\n<radialGradient id="bulge"><stop offset="0" stop-color="${t.accent}" stop-opacity="${t.mode === 'dark' ? 0.55 : 0.35}"/><stop offset=".45" stop-color="${t.accent}" stop-opacity="${t.mode === 'dark' ? 0.16 : 0.1}"/><stop offset="1" stop-color="${t.accent}" stop-opacity="0"/></radialGradient>`;
+}
+
+export function galaxy(d, t) {
+  const days = d.calendar ?? [];
+  const CX = W / 2, CY = 286, RX = 430, RY = 178, TILT = -10;
+  const pts = project(spiralPoints(days.length), { cx: CX, cy: CY, rx: RX, ry: RY, tilt: TILT });
+  const lv = levels(days.map((x) => x.count));
+
+  // a soft glow along each arm, drawn under the stars
+  const armPath = (arm) => {
+    const p = pts.filter((q) => q.arm === arm);
+    return p.length > 1 ? `<polyline points="${p.map((q) => `${q.sx.toFixed(1)},${q.sy.toFixed(1)}`).join(' ')}" fill="none" stroke="${t.accent}" stroke-opacity="${t.mode === 'dark' ? 0.07 : 0.08}" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>` : '';
+  };
+  const stars = pts.map((p, i) => {
+    const l = lv[i];
+    const tw = l === 4 ? ` class="twinkle" style="animation-delay:${((i * 0.37) % 5).toFixed(2)}s"` : '';
+    return `<use href="#s${l}" x="${p.sx.toFixed(1)}" y="${p.sy.toFixed(1)}"${tw}/>`;
+  }).join('');
+
+  // month labels at each month's first day, pushed outward from the core
+  const months = days.map((day, i) => {
+    if (i === 0 || day.date.slice(8, 10) !== '01') return '';
+    const p = pts[i], dx = p.sx - CX, dy = p.sy - CY, len = Math.hypot(dx, dy) || 1, off = 16;
+    const x = p.sx + (dx / len) * off, y = p.sy + (dy / len) * off;
+    return `<line x1="${p.sx.toFixed(1)}" y1="${p.sy.toFixed(1)}" x2="${(p.sx + (dx / len) * (off - 6)).toFixed(1)}" y2="${(p.sy + (dy / len) * (off - 6)).toFixed(1)}" stroke="${t.dim}" stroke-opacity=".6"/>
+<text x="${x.toFixed(1)}" y="${(y + 3.5).toFixed(1)}" text-anchor="${dx >= 0 ? 'start' : 'end'}" class="dim" style="font-size:9.5px;font-weight:700;letter-spacing:1.5px">${MONTHS[Number(day.date.slice(5, 7)) - 1]}</text>`;
+  }).join('');
+  const last = pts.at(-1);
+  const today = last ? `<circle cx="${last.sx.toFixed(1)}" cy="${last.sy.toFixed(1)}" r="7" fill="none" stroke="${t.go}" stroke-width="1.5" class="pulse"/>
+${label((last.sx + (last.sx >= CX ? 12 : -12)).toFixed(1), (last.sy - 10).toFixed(1), 'TODAY', last.sx >= CX ? 'start' : 'end', 'go', 10)}` : '';
+  const coreLabel = pts.length ? label(CX, CY + 4, 'A YEAR AGO', 'middle', 'dim', 9) : '';
+
+  const total = days.reduce((s, x) => s + x.count, 0);
+  const active = days.filter((x) => x.count > 0).length;
+  const LX = W - 32 - 196;
+  const legend = `<text x="${LX}" y="46" class="dim" style="font-size:12.5px">dust</text>
+${[0, 1, 2, 3, 4].map((l) => `<use href="#s${l}" x="${LX + 42 + l * 20}" y="42"/>`).join('')}
+<text x="${LX + 42 + 5 * 20 - 6}" y="46" class="dim" style="font-size:12.5px">busiest</text>`;
+  const h = CY + 214;
+  const svgBody = `${heading(t, 32, 42, 'THE GALAXY', `${total.toLocaleString('en-US')} contributions on ${active} days in the last year`)}
+${legend}
+<ellipse cx="${CX}" cy="${CY}" rx="${RX * 0.34}" ry="${RY * 0.4}" fill="url(#bulge)" transform="rotate(${TILT} ${CX} ${CY})" class="core"/>
+${armPath(0)}${armPath(1)}
+${stars}
+${months}
+${coreLabel}
+${today}`;
+  const css = `.core { transform-box: fill-box; transform-origin: center; animation: breathe 8s ease-in-out infinite; }
+@keyframes breathe { 50% { transform: scale(1.06); opacity: .8; } }`;
+  const alt = `Contributions over the last year as a spiral galaxy: one point per day, from a year ago at the core to today at the rim. `
+    + `${total} contributions on ${active} of ${days.length} days; busier days are bigger, brighter stars.`;
+  return frame({ h, t, title: alt, body: svgBody, defs: galaxyDefs(t), css, seed: hash(d.login) + 51 });
+}
+
+export const extras = (d, cfg) => ({
+  orbits: (t) => orbits(d, t, cfg),
+  galaxy: (t) => galaxy(d, t),
+});
+
+// ── comms channels: links as signal beacons ─────────────────────────────────
+/** Small transparent-canvas SVG with the display font, for buttons. */
+function chip(w, h, title, svgBody, css = '') {
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(title)}">
+<title>${esc(title)}</title>
+<style>@font-face { font-family: GalaxyDisplay; font-weight: 400 700; src: url(data:font/woff2;base64,${FONT_B64}) format('woff2'); }
+text { font-family: ${SANS}; }
+${css}
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }</style>
+${svgBody}
+</svg>
+`;
+}
+
+export function linkButton(name, t) {
+  const text = name.toUpperCase(), h = 40;
+  const tw = measure(text, 13, 700, 2);
+  const w = Math.ceil(44 + tw + 12 + 10 + 16);
+  const cy = h / 2;
+  const svgBody = `<rect x="0.75" y="0.75" width="${w - 1.5}" height="${h - 1.5}" rx="${h / 2}" fill="${t.panel}" stroke="${t.accent}" stroke-width="1.5"/>
+<circle cx="22" cy="${cy}" r="3.5" fill="${t.accent}"/>
+<path d="M 16 ${cy - 6} A 8.5 8.5 0 0 0 16 ${cy + 6} M 28 ${cy - 6} A 8.5 8.5 0 0 1 28 ${cy + 6}" fill="none" stroke="${t.accent}" stroke-width="1.6" stroke-linecap="round" class="wave"/>
+<path d="M 12 ${cy - 10} A 14 14 0 0 0 12 ${cy + 10} M 32 ${cy - 10} A 14 14 0 0 1 32 ${cy + 10}" fill="none" stroke="${t.accent}" stroke-width="1.6" stroke-linecap="round" class="wave w2"/>
+<text x="44" y="${cy + 4.5}" style="font-size:13px;font-weight:700;letter-spacing:2px;fill:${t.fg}">${esc(text)}</text>
+${arrow(Math.ceil(44 + tw + 8), cy - 4, t.accent)}`;
+  const css = `.wave { animation: wave 2.4s ease-in-out infinite; } .w2 { animation-delay: .4s; }
+@keyframes wave { 0%, 100% { opacity: .25; } 40% { opacity: 1; } }`;
+  return chip(w, h, name, svgBody, css);
+}
+
+// ── footer: last transmission ───────────────────────────────────────────────
+/** Next 6-hourly rebuild (the profile.yml cron), as HH:MM UTC. */
+function nextPass(now) {
+  const next = new Date(now);
+  next.setUTCMinutes(0, 0, 0);
+  next.setUTCHours(Math.floor(now.getUTCHours() / 6) * 6 + 6);
+  return next.toISOString().slice(11, 16);
+}
+
+export function footer(d, t, buildMs, files) {
+  const now = new Date(d.generatedAt);
+  const stamp = d.generatedAt.slice(0, 16).replace('T', ' ');
+  const h = 96, dx = 54, dy = 48;
+  const dish = `<g>
+<circle cx="${dx}" cy="${dy}" r="26" fill="url(#ping)" class="ping"/>
+<path d="M ${dx - 14} ${dy - 6} A 16 16 0 0 0 ${dx + 6} ${dy + 14} Z" fill="${t.panel}" stroke="${t.fg}" stroke-opacity=".8" stroke-width="1.4"/>
+<line x1="${dx - 4}" y1="${dy + 4}" x2="${dx + 8}" y2="${dy - 8}" stroke="${t.fg}" stroke-opacity=".8" stroke-width="1.4"/>
+<circle cx="${dx + 9}" cy="${dy - 9}" r="2.5" fill="${t.accent}"/>
+<line x1="${dx - 2}" y1="${dy + 11}" x2="${dx - 6}" y2="${dy + 20}" stroke="${t.fg}" stroke-opacity=".8" stroke-width="1.4"/>
+<line x1="${dx - 12}" y1="${dy + 20}" x2="${dx}" y2="${dy + 20}" stroke="${t.fg}" stroke-opacity=".8" stroke-width="1.4"/>
+</g>`;
+  const svgBody = `${dish}
+<text x="96" y="42" style="font-size:16px;font-weight:700;letter-spacing:2px">LAST TRANSMISSION · THANKS FOR STOPPING BY</text>
+<text x="96" y="66" class="dim" style="font-size:13.5px">Charted ${esc(stamp)} UTC · ${files} images in ${buildMs} ms · next pass ${nextPass(now)} UTC. Probably debugging a segfault somewhere in orbit.</text>`;
+  const defs = `<radialGradient id="ping"><stop offset=".5" stop-color="${t.accent}" stop-opacity="0"/><stop offset=".8" stop-color="${t.accent}" stop-opacity=".45"/><stop offset="1" stop-color="${t.accent}" stop-opacity="0"/></radialGradient>`;
+  const css = `.ping { transform-box: fill-box; transform-origin: center; animation: ping 2.6s ease-out infinite; }
+@keyframes ping { from { transform: scale(.4); opacity: 1; } to { transform: scale(1.3); opacity: 0; } }`;
+  return frame({ h, t, title: `Regenerated ${stamp} UTC`, body: svgBody, defs, css, seed: hash(d.login) + 61 });
+}
+
 // ── placeholders until the later phases land ────────────────────────────────
 // Each keeps the required export so loadTheme() accepts the theme.
 function placeholder(t, title, h = 120, seed = 1) {
-  const body = `${label(W / 2, h / 2 - 4, 'GALAXY THEME · IN PROGRESS', 'middle', 'acc', 11)}
+  const svgBody = `${label(W / 2, h / 2 - 4, 'GALAXY THEME · IN PROGRESS', 'middle', 'acc', 11)}
 <text x="${W / 2}" y="${h / 2 + 18}" text-anchor="middle" class="dim" style="font-size:13px">${esc(title)}</text>`;
-  return frame({ h, t, title: `${title} (Galaxy theme, in progress)`, body, seed });
+  return frame({ h, t, title: `${title} (Galaxy theme, in progress)`, body: svgBody, seed });
 }
 
-export const linkButton = (name, t) => placeholder(t, `Comms channel: ${name}`, 48);
 export const queryButton = (name, t) => placeholder(t, `Ask mission control: ${name}`, 48);
 export const queryResult = (q, t) => placeholder(t, 'Telemetry received', 200);
-export const footer = (d, t) => placeholder(t, 'Last transmission', 48);

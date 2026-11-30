@@ -4,7 +4,12 @@ import assert from 'node:assert/strict';
 import { classify, chart, CLASSES, PLANETS, DESIGNATIONS } from './themes/galaxy/spectral.mjs';
 import {
   THEMES, prepare, hero, magnitude, resultHeader, resultRow, resultFooter, stats, upstreamLog,
+  orbits, galaxy, rings, linkButton, footer,
 } from './themes/galaxy/svg.mjs';
+import { spiralPoints, levels } from './themes/galaxy/spiral.mjs';
+import { readFileSync } from 'node:fs';
+
+const realCfg = JSON.parse(readFileSync(new URL('./profile.config.json', import.meta.url), 'utf8'));
 import { ATTRIBUTES } from './ratings.mjs';
 import { normalize } from './data.mjs';
 import { sampleResponse } from './sample.mjs';
@@ -75,7 +80,7 @@ test('magnitude brightens with stars and stays in range', () => {
   assert.ok(magnitude(1e9) >= -1.5);
 });
 
-test('every Phase 1–2 image is deterministic and self-contained', () => {
+test('every finished image is deterministic and self-contained', () => {
   const t = prepare(sample, cfg, now);
   const renders = {
     hero: (m) => hero(sample, m, cfg),
@@ -84,6 +89,10 @@ test('every Phase 1–2 image is deterministic and self-contained', () => {
     footer: (m) => resultFooter(sample, m),
     stats: (m) => stats(sample, m),
     upstream: (m) => upstreamLog(sample, m),
+    orbits: (m) => orbits(sample, m, realCfg),
+    galaxy: (m) => galaxy(sample, m),
+    link: (m) => linkButton('portfolio', m),
+    footer: (m) => footer(sample, m, 412, 48),
   };
   for (const [name, render] of Object.entries(renders)) {
     for (const mode of ['dark', 'light']) {
@@ -94,6 +103,32 @@ test('every Phase 1–2 image is deterministic and self-contained', () => {
       assert.ok(Buffer.byteLength(a) < 100_000, `${name} ${mode} is ${Buffer.byteLength(a)} bytes`);
     }
   }
+});
+
+test('spiral: every day gets a point, oldest at the core, none overlapping', () => {
+  for (const n of [365, 366]) {
+    const p = spiralPoints(n);
+    assert.equal(p.length, n);
+    assert.ok(p[0].r < p.at(-1).r, 'starts at the core');
+    assert.ok(Math.max(...p.map((q) => q.r)) <= 1 + 1e-9, 'stays inside the unit disc');
+    let min = Infinity;
+    for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) min = Math.min(min, Math.hypot(p[i].x - p[j].x, p[i].y - p[j].y));
+    assert.ok(min >= 0.018, `${n} days: closest points ${min.toFixed(4)} apart`);
+  }
+  assert.deepEqual(spiralPoints(0), []);
+});
+
+test('activity levels: 0 for none, quartiles for the rest', () => {
+  assert.deepEqual(levels([0, 1, 2, 3, 4, 5, 6, 7, 8]), [0, 1, 1, 1, 2, 2, 3, 3, 4]);
+  assert.deepEqual(levels([0, 0]), [0, 0]);
+  assert.ok(levels([5, 5, 5, 5]).every((l) => l >= 1));
+});
+
+test('orbit rings fall back to the Wizarding cabinet, then the Matchday stack', () => {
+  assert.equal(rings({ galaxy: { orbits: [{ ring: 'A', items: ['x'] }] } })[0].ring, 'A');
+  assert.equal(rings({ wizarding: { cabinet: [{ shelf: 'Shelf', items: ['x'] }] } })[0].ring, 'Shelf');
+  assert.equal(rings({ matchday: { stack: { fwd: ['Python'] } } })[0].ring, 'Languages');
+  assert.deepEqual(rings({}), []);
 });
 
 test('docking log copes with no merged PRs', () => {
