@@ -839,3 +839,6 @@ ${scroll}
     : `Ask the Sorting Hat: the last visitor query, ${q.sql}, failed: ${q.error.message}`;
   return frame({ h, t, title: alt, body, defs, css });
 }
+
+// README tokens only this theme uses, see readme.mjs and scripts/readme.mjs
+export { readmeTokens } from './readme.mjs';

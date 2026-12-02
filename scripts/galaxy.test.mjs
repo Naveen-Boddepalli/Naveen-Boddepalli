@@ -178,10 +178,12 @@ test('docking log copes with no merged PRs', () => {
 });
 
 test('README template renders, and every image it shows is one the theme builds', async () => {
-  const { renderReadme, spectralTable } = await import('./readme.mjs');
-  const { extras } = await import('./themes/galaxy/svg.mjs');
+  const { renderReadme } = await import('./readme.mjs');
+  const { spectralTable } = await import('./themes/galaxy/readme.mjs');
+  const theme = await import('./themes/galaxy/svg.mjs');
+  const { extras } = theme;
   const template = readFileSync(new URL('./themes/galaxy/README.template.md', import.meta.url), 'utf8');
-  const md = renderReadme(template, sample, realCfg);
+  const md = renderReadme(template, sample, realCfg, theme);
   assert.doesNotMatch(md, /\{\{/, 'a token was left unfilled');
   const built = new Set(['hero', 'stats', 'upstream', 'footer', ...Object.keys(extras(sample, realCfg))]);
   for (const [, name] of template.matchAll(/\{\{img (\S+)/g)) assert.ok(built.has(name), `template shows ${name}, which is never built`);

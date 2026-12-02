@@ -832,3 +832,6 @@ ${screen}
     : `Ask mission control: the last visitor query, ${sql}, failed: ${q.error.message}`;
   return frame({ h, t, title: alt, body: svgBody, defs, css, seed: 71 });
 }
+
+// README tokens only this theme uses, see readme.mjs and scripts/readme.mjs
+export { readmeTokens } from './readme.mjs';
