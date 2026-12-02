@@ -52,14 +52,14 @@ jobs:
             git push
           fi
 
-      # which theme is active (the snake below is only shown by the psql theme)
+      # does the active theme show the snake? (a theme opts in with `export const USES_SNAKE = true`)
       - name: read theme
         id: theme
-        run: echo "name=$(node -p "require('./scripts/profile.config.json').theme || 'psql'")" >> "$GITHUB_OUTPUT"
+        run: echo "snake=$(node scripts/theme.mjs --snake)" >> "$GITHUB_OUTPUT"
 
-      # snake eating the contribution graph -> dist/ (psql theme only; Matchday has its heatmap)
+      # snake eating the contribution graph -> dist/ (only for themes that show it)
       - name: generate github-contribution-grid-snake.svg
-        if: steps.theme.outputs.name == 'psql'
+        if: steps.theme.outputs.snake == 'true'
         uses: Platane/snk/svg-only@v3
         with:
           github_user_name: ${{ github.repository_owner }}
