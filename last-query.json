@@ -1,15 +1,15 @@
 {
   "sql": "SELECT name, lang FROM projects WHERE demo IS NOT NULL ORDER BY pushed_days",
   "author": null,
-  "at": "2026-12-03T04:41:49.861Z",
+  "at": "2026-12-03T12:45:47.196Z",
   "rows": [
-    {
-      "name": "heurix",
-      "lang": "Python"
-    },
     {
       "name": "query-lens",
       "lang": "TypeScript"
+    },
+    {
+      "name": "heurix",
+      "lang": "Python"
     },
     {
       "name": "flowinger",
@@ -66,5 +66,5 @@
     "execute",
     "result"
   ],
-  "ms": 10.537599000000228
+  "ms": 8.069250999999895
 }
