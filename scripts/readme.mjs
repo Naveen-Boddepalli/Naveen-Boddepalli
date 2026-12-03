@@ -23,28 +23,33 @@ const QEND = '<!-- query:end -->';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
-export const imageUrl = (login, name, theme) =>
-  `https://github.com/${login}/${login}/blob/output/profile/${name}-${theme}.svg?raw=true`;
+// `v` is the theme name. Most images keep their file name in every theme (hero, stats, ...),
+// so without it a browser that cached the old theme's image keeps showing it after a switch.
+// GitHub ignores the extra parameter; it only makes each theme's URLs distinct.
+const version = (v) => (v ? `&theme=${encodeURIComponent(v)}` : '');
 
-export function picture(login, name, alt, width = '100%') {
+export const imageUrl = (login, name, mode, v) =>
+  `https://github.com/${login}/${login}/blob/output/profile/${name}-${mode}.svg?raw=true${version(v)}`;
+
+export function picture(login, name, alt, width = '100%', v) {
   return `<picture>
-    <source media="(prefers-color-scheme: dark)" srcset="${imageUrl(login, name, 'dark')}" />
-    <img alt="${esc(alt)}" src="${imageUrl(login, name, 'light')}"${width ? ` width="${width}"` : ''} />
+    <source media="(prefers-color-scheme: dark)" srcset="${esc(imageUrl(login, name, 'dark', v))}" />
+    <img alt="${esc(alt)}" src="${esc(imageUrl(login, name, 'light', v))}"${width ? ` width="${width}"` : ''} />
   </picture>`;
 }
 
 const inline = (html) => html.replace(/\n\s*/g, '');
 
-export function projectsBlock(d, headerAlt = 'Pinned projects') {
+export function projectsBlock(d, headerAlt = 'Pinned projects', v) {
   const rows = d.pinned.map((r, i) => {
     const alt = `${r.name}: ${r.about}`;
-    return `<a href="${esc(r.url)}">\n  ${picture(d.login, `project-${i + 1}`, alt)}\n</a>`;
+    return `<a href="${esc(r.url)}">\n  ${picture(d.login, `project-${i + 1}`, alt, undefined, v)}\n</a>`;
   });
   return [
     START,
-    picture(d.login, 'projects-header', headerAlt),
+    picture(d.login, 'projects-header', headerAlt, undefined, v),
     ...rows,
-    picture(d.login, 'projects-footer', `${d.pinned.length} pinned projects`),
+    picture(d.login, 'projects-footer', `${d.pinned.length} pinned projects`, undefined, v),
     END,
   ].join('\n');
 }
@@ -58,21 +63,21 @@ Only SELECT and EXPLAIN run, and a query may only use SQL keywords, these table 
 
 const QUERY_INTRO = 'Run SQL against this profile. Pick a query to open a pre-filled issue: a GitHub Action runs it on [QueryLens](https://github.com/{login}/query-lens), my toy database engine, replies on the issue, and puts the result here within a minute. Edit the issue title to write your own.';
 
-export function queryBlock(login, queries, schema, intro = QUERY_INTRO) {
+export function queryBlock(login, queries, schema, intro = QUERY_INTRO, v) {
   const tables = Object.entries(schema).map(([t, cols]) => `- \`${t}\` (${cols.join(', ')})`).join('\n');
   const body = encodeURIComponent(QUERY_BODY(tables));
-  const resultUrl = (theme) => `https://github.com/${login}/${login}/blob/query/query-result-${theme}.svg?raw=true`;
+  const resultUrl = (mode) => `https://github.com/${login}/${login}/blob/query/query-result-${mode}.svg?raw=true${version(v)}`;
   const buttons = queries.map((q, i) => {
     const href = `https://github.com/${login}/${login}/issues/new?title=${encodeURIComponent(`sql: ${q.sql}`)}&body=${body}`;
-    return `<a href="${esc(href)}">${inline(picture(login, `query-${i + 1}`, `Run: ${q.label}`, null))}</a>`;
+    return `<a href="${esc(href)}">${inline(picture(login, `query-${i + 1}`, `Run: ${q.label}`, null, v))}</a>`;
   });
   return [
     QSTART,
     intro.replaceAll('{login}', login),
     '',
     `<picture>
-    <source media="(prefers-color-scheme: dark)" srcset="${resultUrl('dark')}" />
-    <img alt="The last query a visitor ran on this profile" src="${resultUrl('light')}" width="100%" />
+    <source media="(prefers-color-scheme: dark)" srcset="${esc(resultUrl('dark'))}" />
+    <img alt="The last query a visitor ran on this profile" src="${esc(resultUrl('light'))}" width="100%" />
   </picture>`,
     '',
     buttons.join(' '),
@@ -80,8 +85,8 @@ export function queryBlock(login, queries, schema, intro = QUERY_INTRO) {
   ].join('\n');
 }
 
-export const linksLine = (login, links) =>
-  links.map((l) => `<a href="${esc(l.url)}">${inline(picture(login, `link-${l.label}`, l.label, null))}</a>`).join(' ');
+export const linksLine = (login, links, v) =>
+  links.map((l) => `<a href="${esc(l.url)}">${inline(picture(login, `link-${l.label}`, l.label, null, v))}</a>`).join(' ');
 
 /**
  * Fills a README template. `theme` is the loaded theme module (themes/index.mjs), whose
@@ -89,13 +94,14 @@ export const linksLine = (login, links) =>
  */
 export function renderReadme(template, d, cfg, theme = {}) {
   const own = theme.readmeTokens ?? {};
+  const v = cfg?.theme; // the theme being rendered, so image URLs change when it does
   return template.replace(/\{\{(\w+)((?:\s+(?:"[^"]*"|[\w-]+))*)\s*\}\}/g, (match, name, rawArgs) => {
     const args = [...rawArgs.matchAll(/"([^"]*)"|([\w-]+)/g)].map((m) => m[1] ?? m[2]);
     switch (name) {
-      case 'img': return picture(d.login, args[0], args[1] ?? args[0]);
-      case 'projects': return projectsBlock(d, args[0]);
-      case 'query': return cfg?.queries?.length ? queryBlock(d.login, cfg.queries, SCHEMA, args[0]) : '';
-      case 'links': return linksLine(d.login, cfg.links ?? []);
+      case 'img': return picture(d.login, args[0], args[1] ?? args[0], undefined, v);
+      case 'projects': return projectsBlock(d, args[0], v);
+      case 'query': return cfg?.queries?.length ? queryBlock(d.login, cfg.queries, SCHEMA, args[0], v) : '';
+      case 'links': return linksLine(d.login, cfg.links ?? [], v);
       default:
         if (Object.hasOwn(own, name)) return own[name](args, d, cfg);
         throw new Error(`README template: unknown token ${match}`);

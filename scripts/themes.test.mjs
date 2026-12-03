@@ -31,6 +31,11 @@ for (const name of themes) {
     assert.doesNotMatch(md, /\{\{/, 'a README token was left unfilled');
     assert.match(md, /projects:start/);
 
+    // image URLs name the theme, so a browser can't keep showing the last theme's cached images
+    const urls = [...md.matchAll(/(?:src|srcset)="([^"]*\/blob\/(?:output|query)\/[^"]*)"/g)].map((m) => m[1]);
+    assert.ok(urls.length > 0);
+    for (const u of urls) assert.ok(u.endsWith(`?raw=true&amp;theme=${name}`), `${u} does not name the theme`);
+
     // every image the template shows was built, in both modes
     const template = readFileSync(new URL(`./themes/${name}/README.template.md`, import.meta.url), 'utf8');
     const files = new Set(readdirSync(out));
