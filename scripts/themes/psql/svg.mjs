@@ -1,9 +1,13 @@
-// "psql" theme: SVG renderers for the "EXPLAIN naveen" profile. Every image is
-// plain SVG with CSS / SMIL animation only, so it survives GitHub's image proxy.
+// "psql" theme: the profile as a Postgres terminal session, "EXPLAIN naveen".
+// Every image is plain SVG with CSS / SMIL animation only, so it survives
+// GitHub's image proxy.
 
 import { esc, clip, ago } from '../common.mjs';
 
 export { esc, ago };
+
+// README.template.md shows the contribution snake, so CI generates it (profile.yml)
+export const USES_SNAKE = true;
 
 export const THEMES = {
   dark: {

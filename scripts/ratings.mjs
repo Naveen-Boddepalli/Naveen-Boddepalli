@@ -7,6 +7,8 @@
 // card can keep growing.
 
 const FLOOR = 40, SPAN = 59;
+/** Lowest and highest rating an attribute can have. */
+export const RATING_MIN = FLOOR, RATING_MAX = FLOOR + SPAN;
 const DAY = 86400000;
 
 const clamp01 = (x) => (Number.isNaN(x) ? 0 : Math.min(1, Math.max(0, x)));

@@ -63,6 +63,27 @@
       }
     ]
   },
+  "galaxy": {
+    "deal": "internship",
+    "orbits": [
+      {
+        "ring": "Languages",
+        "items": ["Python", "TypeScript", "C++", "JavaScript"]
+      },
+      {
+        "ring": "Frameworks",
+        "items": ["Next.js", "React", "FastAPI", "Node.js", "Express"]
+      },
+      {
+        "ring": "Data, cloud & CI",
+        "items": ["PostgreSQL", "MongoDB", "Git", "GitHub Actions", "Vercel"]
+      },
+      {
+        "ring": "AI & ML",
+        "items": ["LangChain", "LangGraph", "Groq", "Hugging Face", "FAISS"]
+      }
+    ]
+  },
   "excludeLanguages": [
     "Jupyter Notebook"
   ],

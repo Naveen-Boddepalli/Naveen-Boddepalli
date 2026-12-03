@@ -620,3 +620,6 @@ ${body}
   const css = `.m { font-family: ${MONO}; font-size: ${FS}px; fill: ${S.fg}; }`;
   return frame({ h, t, title: `Last visitor query: ${q.sql}`, body: all, defs, css });
 }
+
+// README tokens only this theme uses, see readme.mjs and scripts/readme.mjs
+export { readmeTokens } from './readme.mjs';

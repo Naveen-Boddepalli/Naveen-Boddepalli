@@ -13,3 +13,17 @@ export function ago(iso, now = new Date()) {
   if (d < 365) return `${Math.floor(d / 30)}mo ago`;
   return `${Math.floor(d / 365)}y ago`;
 }
+
+// ── for README tables ────────────────────────────────────────────────────────
+
+export const pct = (w) => `${Math.round(w * 100)}%`;
+
+/**
+ * Score range of band i in a best-first list of bands that each have a `min`,
+ * clamped to [ratingMin, ratingMax], as "lo–hi" (or "lo" when they are equal).
+ */
+export function bandRange(bands, i, ratingMin, ratingMax) {
+  const lo = Math.max(bands[i].min, ratingMin);
+  const hi = i === 0 ? ratingMax : bands[i - 1].min - 1;
+  return lo === hi ? `${lo}` : `${lo}–${hi}`;
+}

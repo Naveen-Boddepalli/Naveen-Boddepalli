@@ -75,7 +75,7 @@ const readmePath = opt('readme', null);
 if (readmePath) {
   const template = await readFile(new URL(`./themes/${themeName}/README.template.md`, import.meta.url), 'utf8');
   const before = await readFile(readmePath, 'utf8').catch(() => '');
-  const after = renderReadme(template, d, cfg);
+  const after = renderReadme(template, d, cfg, svg);
   if (after !== before) await writeFile(readmePath, after);
   console.log(after === before ? 'README already up to date' : `README rendered from the ${themeName} template`);
 }
