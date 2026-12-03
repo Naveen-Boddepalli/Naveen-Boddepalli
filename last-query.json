@@ -1,8 +1,12 @@
 {
   "sql": "SELECT name, lang FROM projects WHERE demo IS NOT NULL ORDER BY pushed_days",
   "author": null,
-  "at": "2026-11-27T13:17:17.180Z",
+  "at": "2026-12-03T04:41:49.861Z",
   "rows": [
+    {
+      "name": "heurix",
+      "lang": "Python"
+    },
     {
       "name": "query-lens",
       "lang": "TypeScript"
@@ -10,10 +14,6 @@
     {
       "name": "flowinger",
       "lang": "TypeScript"
-    },
-    {
-      "name": "heurix",
-      "lang": "Python"
     },
     {
       "name": "shadow-network",
@@ -66,5 +66,5 @@
     "execute",
     "result"
   ],
-  "ms": 11.168124000000262
+  "ms": 10.537599000000228
 }
