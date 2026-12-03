@@ -1,7 +1,7 @@
 {
   "sql": "SELECT name, lang FROM projects WHERE demo IS NOT NULL ORDER BY pushed_days",
   "author": null,
-  "at": "2026-12-03T12:45:47.196Z",
+  "at": "2026-12-03T16:46:23.958Z",
   "rows": [
     {
       "name": "query-lens",
@@ -66,5 +66,5 @@
     "execute",
     "result"
   ],
-  "ms": 8.069250999999895
+  "ms": 6.8649139999997715
 }
