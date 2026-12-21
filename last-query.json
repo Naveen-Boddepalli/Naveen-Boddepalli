@@ -1,9 +1,61 @@
 {
-  "sql": "SELECT repo, title, merged FROM upstream_prs ORDER BY merged DESC",
-  "author": "sc-tech-developer",
-  "at": "2026-12-21T06:49:43.285Z",
-  "rows": [],
-  "columns": [],
+  "sql": "SELECT name, lang FROM projects WHERE demo IS NOT NULL ORDER BY pushed_days",
+  "author": null,
+  "at": "2026-12-21T08:51:05.964Z",
+  "rows": [
+    {
+      "name": "query-lens",
+      "lang": "TypeScript"
+    },
+    {
+      "name": "heurix",
+      "lang": "Python"
+    },
+    {
+      "name": "flowinger",
+      "lang": "TypeScript"
+    },
+    {
+      "name": "shadow-network",
+      "lang": "JavaScript"
+    },
+    {
+      "name": "smart-tools-for-studying",
+      "lang": "JavaScript"
+    },
+    {
+      "name": "portfolio",
+      "lang": "JavaScript"
+    },
+    {
+      "name": "palisade",
+      "lang": "JavaScript"
+    },
+    {
+      "name": "compiler-based-static-bug-detection-system",
+      "lang": "Python"
+    },
+    {
+      "name": "aerodex",
+      "lang": "TypeScript"
+    },
+    {
+      "name": "Resume-Analyser",
+      "lang": "Python"
+    },
+    {
+      "name": "time-series-autoML",
+      "lang": "TypeScript"
+    },
+    {
+      "name": "Harry-Potter--Fan-Web",
+      "lang": "TypeScript"
+    }
+  ],
+  "columns": [
+    "name",
+    "lang"
+  ],
   "error": null,
   "stages": [
     "parse",
@@ -14,5 +66,5 @@
     "execute",
     "result"
   ],
-  "ms": 5.745703000000049
+  "ms": 8.11210600000004
 }
