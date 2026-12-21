@@ -20,6 +20,7 @@ on:
 permissions:
   contents: write # push the result to the `query` branch
   issues: write # reply on and close the visitor's issue
+  pull-requests: read # allow GraphQL search to read merged PR metadata
 
 # queue visitor queries one at a time so their pushes never collide
 concurrency:
@@ -49,11 +50,16 @@ jobs:
           else
             git worktree add --orphan -b query q
           fi
+          if git fetch --depth=1 origin output && git show FETCH_HEAD:profile/data.json > "${{ runner.temp }}/profile-data.json"; then
+            echo "cached profile data ready"
+          else
+            rm -f "${{ runner.temp }}/profile-data.json"
+          fi
 
       # The issue title is untrusted. It reaches the script only as an env var,
       # never inside this run: block, and the script vets it before running it.
       - name: run the query
-        run: node scripts/query.mjs --dir q
+        run: node scripts/query.mjs --dir q --fallback "${{ runner.temp }}/profile-data.json"
         env:
           TITLE: ${{ github.event.issue.title }}
           AUTHOR: ${{ github.event.issue.user.login }}

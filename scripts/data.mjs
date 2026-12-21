@@ -36,19 +36,55 @@ query ($login: String!, $from: DateTime!, $prs: String!) {
   }
 }`;
 
-export async function fetchProfile(login, token, now = new Date()) {
+const REPO_API_PREFIX = 'https://api.github.com/repos/';
+
+/**
+ * Falls back to GitHub's public REST search when GraphQL `upstream` returns no usable
+ * PullRequest nodes (for example under an `issues`-triggered `GITHUB_TOKEN`).
+ */
+export async function fetchUpstreamRest(prs, fetchFn = fetch) {
+  try {
+    const res = await fetchFn(`https://api.github.com/search/issues?q=${encodeURIComponent(prs)}&per_page=100`, {
+      headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'profile-builder' },
+    });
+    if (!res.ok) return null;
+    const body = await res.json();
+    if (!Array.isArray(body?.items)) return null;
+    const nodes = body.items
+      .filter((item) => item?.repository_url?.startsWith(REPO_API_PREFIX) && item.pull_request?.merged_at)
+      .map((item) => ({
+        title: item.title,
+        number: item.number,
+        url: item.html_url,
+        mergedAt: item.pull_request.merged_at,
+        repository: { nameWithOwner: item.repository_url.slice(REPO_API_PREFIX.length) },
+      }));
+    return { issueCount: typeof body.total_count === 'number' ? body.total_count : nodes.length, nodes };
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchProfile(login, token, now = new Date(), fetchFn = fetch) {
   const from = new Date(Date.UTC(now.getUTCFullYear(), 0, 1)).toISOString();
-  const res = await fetch('https://api.github.com/graphql', {
+  const prs = `author:${login} is:pr is:merged -user:${login}`;
+  const res = await fetchFn('https://api.github.com/graphql', {
     method: 'POST',
     headers: { Authorization: `bearer ${token}`, 'Content-Type': 'application/json', 'User-Agent': 'profile-builder' },
     body: JSON.stringify({
       query: QUERY,
-      variables: { login, from, prs: `author:${login} is:pr is:merged -user:${login}` },
+      variables: { login, from, prs },
     }),
   });
   if (!res.ok) throw new Error(`GitHub GraphQL request failed: HTTP ${res.status} ${await res.text()}`);
   const json = await res.json();
   if (json.errors?.length) throw new Error(`GitHub GraphQL errors: ${JSON.stringify(json.errors)}`);
+  if (json.data && !json.data.upstream?.nodes?.some((n) => n?.repository)) {
+    const restUpstream = await fetchUpstreamRest(prs, fetchFn);
+    if (restUpstream?.nodes.length) {
+      json.data.upstream = restUpstream;
+    }
+  }
   return json;
 }
 

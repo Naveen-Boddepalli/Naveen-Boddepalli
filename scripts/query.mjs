@@ -15,6 +15,7 @@ import { join } from 'node:path';
 import { Worker } from 'node:worker_threads';
 import { fetchProfile, normalize } from './data.mjs';
 import { sampleResponse } from './sample.mjs';
+import { applyFallback } from './query/fallback.mjs';
 import { check, SCHEMA } from './query/guard.mjs';
 import { loadTheme } from './themes/index.mjs';
 
@@ -43,8 +44,25 @@ const fromVisitor = Boolean(title);
 const rawSql = fromVisitor ? title.replace(/^\s*sql:\s*/i, '') : cfg.queries[0].sql;
 
 // ── data and history ────────────────────────────────────────────────────────
-const resp = flag('sample') ? sampleResponse(now) : await fetchProfile(login, token, now);
-const data = normalize(resp, cfg, now);
+const fallbackPath = opt('fallback', null);
+let fallback = null;
+if (fallbackPath) {
+  try { fallback = JSON.parse(await readFile(fallbackPath, 'utf8')); } catch { /* optional cache */ }
+}
+
+let data;
+if (flag('sample')) {
+  data = normalize(sampleResponse(now), cfg, now);
+} else {
+  try {
+    const resp = await fetchProfile(login, token, now);
+    data = applyFallback(normalize(resp, cfg, now), fallback);
+  } catch (err) {
+    if (!fallback?.tables) throw err;
+    console.warn(`Live profile fetch failed (${err.message}); using fallback data.`);
+    data = fallback;
+  }
+}
 await mkdir(dir, { recursive: true });
 const logPath = join(dir, 'log.json');
 let log = [];
@@ -79,7 +97,7 @@ if (!verdict.ok) {
 } else {
   const r = await runInWorker(verdict.sql);
   const error = r.wrote ? { message: 'Only SELECT and EXPLAIN queries run here.', hint: null } : r.error;
-  const columns = r.rows.length ? Object.keys(r.rows[0]) : [];
+  const columns = error ? [] : (r.columns ?? (r.rows.length ? Object.keys(r.rows[0]) : []));
   outcome = {
     kind: 'ran',
     q: { sql: verdict.sql, author: fromVisitor ? author : null, at: now.toISOString(), rows: error ? [] : r.rows, columns, error, stages: r.stages, ms: r.ms },
