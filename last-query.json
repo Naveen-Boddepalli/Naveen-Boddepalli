@@ -1,11 +1,11 @@
 {
   "sql": "SELECT name, lang FROM projects WHERE demo IS NOT NULL ORDER BY pushed_days",
   "author": null,
-  "at": "2026-12-21T08:51:05.964Z",
+  "at": "2026-12-31T05:26:55.718Z",
   "rows": [
     {
-      "name": "query-lens",
-      "lang": "TypeScript"
+      "name": "Resume-Analyser",
+      "lang": "Python"
     },
     {
       "name": "heurix",
@@ -13,6 +13,10 @@
     },
     {
       "name": "flowinger",
+      "lang": "TypeScript"
+    },
+    {
+      "name": "query-lens",
       "lang": "TypeScript"
     },
     {
@@ -40,10 +44,6 @@
       "lang": "TypeScript"
     },
     {
-      "name": "Resume-Analyser",
-      "lang": "Python"
-    },
-    {
       "name": "time-series-autoML",
       "lang": "TypeScript"
     },
@@ -66,5 +66,5 @@
     "execute",
     "result"
   ],
-  "ms": 8.11210600000004
+  "ms": 11.152450999999928
 }
