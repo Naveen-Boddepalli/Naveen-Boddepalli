@@ -2,43 +2,63 @@
      refreshed by .github/workflows/profile.yml every 6 hours. Edit the template, not this file.
      Every image except the LeetCode card is generated from live GitHub data. -->
 
-{{img hero "Star system card for Naveen Boddepalli: the overall rating as a star whose spectral class sets the colour, six ratings from GitHub data as orbiting planets, and status: accepting missions, internship"}}
+{{img hero "Profile metrics for Naveen Boddepalli: an overall score and the six scores behind it (recency, deployment, languages, upstream, volume, streak), computed from GitHub data. Available for an internship"}}
 
-## Mission brief
+## About
 
-- **Home base:** Full-stack development and ML/AI engineering, B.Tech Computer Science (Year 3) at VIT Vellore
-- **Mission:** building intelligent, scalable and resilient systems, from 0 to 1
-- **Current missions:** flowinger, query-lens and heurix
-- **Instruments:** Python, C++, TypeScript, JavaScript · Next.js, React, FastAPI, LangGraph, MongoDB
-- **Logged:** 300+ LeetCode problems solved · GSSoC open-source contributor
-- **Seeking:** an internship
+- **Focus:** full-stack development and ML/AI engineering. B.Tech Computer Science (Year 3) at VIT Vellore
+- **Stack:** Python, C++, TypeScript, JavaScript · Next.js, React, FastAPI, LangGraph, MongoDB
+- **Open source:** [merged pull requests](https://github.com/search?q=is%3Apr+is%3Amerged+is%3Apublic+author%3ANaveen-Boddepalli+-user%3ANaveen-Boddepalli&type=pullrequests) in [Meshery](https://github.com/meshery/meshery), [Warp](https://github.com/warpdotdev/warp) and other projects, and a GSSoC contributor
+- **Problem solving:** 300+ problems on [LeetCode](https://leetcode.com/u/NAVEEN2007B/)
+- **Looking for:** an internship
 
-> **Flight log.** I'm a third-year Computer Science student who believes software should solve real-world problems. Whether it's turning dense institutional research into an interactive market brief or teaching a pipeline to train its own forecasting models, I love building from 0 to 1. My latest obsession? Open-source contributions through GSSoC and diving deep into the intersection of electrical engineering and CS—because debouncing a noisy signal and debugging a flaky API have more in common than you'd think!
+I'm a third-year Computer Science student who builds from 0 to 1: a [SQL engine](https://github.com/Naveen-Boddepalli/query-lens) that shows its own internals, a [graph renderer](https://github.com/Naveen-Boddepalli/flowinger) with no dependencies, a [pipeline](https://github.com/Naveen-Boddepalli/time-series-autoML) that trains its own forecasting models. I also like where electrical engineering meets CS, because debouncing a noisy signal and debugging a flaky API have more in common than you'd think.
 
-{{projects "Star catalogue: my pinned projects"}}
+## Current work
 
-{{query "Ask mission control. Pick a query to open a pre-filled issue: a GitHub Action runs its SQL on [QueryLens](https://github.com/{login}/query-lens), my toy database engine, replies on the issue, and beams the result back here within a minute. Edit the issue title to send your own."}}
+- **[Heurix](https://github.com/Naveen-Boddepalli/heurix)** · deterministic, offline codebase scanner that generates CI and infrastructure YAML, then fails the build when it drifts or has security issues. Runs as a CLI or a GitHub Action, with SARIF output for code scanning. [PyPI](https://pypi.org/project/heurix/) · [Docs](https://naveen-boddepalli.github.io/heurix/) · [Releases](https://github.com/Naveen-Boddepalli/heurix/releases)
+- **[Flowinger](https://github.com/Naveen-Boddepalli/flowinger)** · node-graph renderer for React that follows React Flow's API: HTML nodes over SVG edges, tree-shakable features and an 18.5 kB gzipped core. [npm](https://www.npmjs.com/package/flowinger) · [Demo](https://naveen-boddepalli.github.io/flowinger/demo/) · [Releases](https://github.com/Naveen-Boddepalli/flowinger/releases)
+- **[QueryLens](https://github.com/Naveen-Boddepalli/query-lens)** · in-browser relational engine that steps a SQL query through the parser, planner, optimizer, executor, buffer pool, B+Tree index and locks. It draws its diagrams with Flowinger and runs the [SQL console](#sql-console) below. [Live app](https://query-lens.1234naveenboddepalli.workers.dev) · [Releases](https://github.com/Naveen-Boddepalli/query-lens/releases)
+- **Upstream** · patches proposed to [Apache Superset](https://github.com/apache/superset/pull/48923), Jenkins ([#28260](https://github.com/jenkinsci/jenkins/pull/28260), [#28261](https://github.com/jenkinsci/jenkins/pull/28261)), [MeshKit](https://github.com/meshery/meshkit/pull/1490) and [Meshery Schemas](https://github.com/meshery/schemas/pull/1635). [All open pull requests](https://github.com/search?q=is%3Apr+is%3Aopen+is%3Apublic+author%3ANaveen-Boddepalli+-user%3ANaveen-Boddepalli&type=pullrequests)
 
-{{img orbits "Orbital map: my tech stack as bodies on four rings, from languages on the inside to AI and ML on the outside"}}
+## Projects
 
-<a href="https://github.com/pulls?q=is%3Apr%20is%3Amerged%20author%3ANaveen-Boddepalli%20-user%3ANaveen-Boddepalli">
-  {{img upstream "Docking log: pull requests merged into other people's projects"}}
+{{projects "Pinned projects"}}
+
+{{demos}}
+
+### More projects
+
+| Project | Implementation | Links |
+| :--- | :--- | :--- |
+| **[AeroDex](https://github.com/Naveen-Boddepalli/aerodex)** | Airfare price index pipeline for 60 Indian routes: Jevons aggregates under a Lowe index, with hashes published so every figure can be recomputed. Currently runs on fixture data. <br/> `Python` `TypeScript` `PostgreSQL` | [Dashboard](https://aerodex-copilots.vercel.app/) |
+| **[Static bug detector](https://github.com/Naveen-Boddepalli/compiler-based-static-bug-detection-system)** | Compiler front end for a C subset: lexer, recursive descent parser, AST, scoped symbol tables, control flow graphs and forward data-flow analysis feeding the bug detectors. <br/> `Python` `JavaScript` | [Demo](https://naveen-boddepalli.github.io/compiler-based-static-bug-detection-system/) |
+| **[Network Detective](https://github.com/Naveen-Boddepalli/network-detective-and-self-healing-network)** | Network monitor that separates link faults from node faults on a NetworkX graph, reroutes with Dijkstra and rolls back if the fix fails its health check. <br/> `Python` `FastAPI` `WebSockets` `TypeScript` | [Source](https://github.com/Naveen-Boddepalli/network-detective-and-self-healing-network) |
+| **[OS Visualizer](https://github.com/Naveen-Boddepalli/palisade)** | CPU scheduling, page replacement and memory allocation simulator with side-by-side algorithm comparison. No framework, no build step. <br/> `JavaScript` `SVG` | [Demo](https://naveen-boddepalli.github.io/palisade/) |
+| **[EviMatch](https://github.com/Naveen-Boddepalli/Resume-Analyser)** | Resume screening that cites the sentence behind every match, with a counterfactual bias check and a leakage-controlled evaluation. <br/> `Python` `FastAPI` `TypeScript` | [Source](https://github.com/Naveen-Boddepalli/Resume-Analyser) |
+| **[RecoverAI](https://github.com/Naveen-Boddepalli/recover-ai)** | Payment recovery agent that picks the action with the highest expected value inside a compliance gate, measured against a holdout group in simulation. <br/> `Python` `TypeScript` | [Results](https://github.com/Naveen-Boddepalli/recover-ai/blob/main/RESULTS.md) |
+
+## SQL console
+
+{{query "Query this profile with SQL. Each button opens a pre-filled issue: a GitHub Action validates the statement, runs it on [QueryLens](https://github.com/{login}/query-lens), replies on the issue and publishes the result here within a minute. Edit the issue title to run your own query."}}
+
+## Tech stack
+
+{{img orbits "Tech stack in four layers: languages, frameworks, data, cloud and CI, and AI and ML"}}
+
+## Open-source contributions
+
+<a href="https://github.com/search?q=is%3Apr+is%3Amerged+is%3Apublic+author%3ANaveen-Boddepalli+-user%3ANaveen-Boddepalli&type=pullrequests">
+  {{img upstream "Latest pull requests merged into other people's projects"}}
 </a>
 
-<details>
-<summary><b>Full mission reports:</b> what each GSSoC contribution changed</summary>
-<br/>
+{{contributions}}
 
-| Station | Impact & Stack |
-| :--- | :--- |
-| **[im-anishraj/arnio](https://github.com/im-anishraj/arnio)** | Built custom validator registration system, UUID/IPv4/MAC-address semantic validators, and a redaction-aware HTML export. Extended `cast_types()` with structured error handling across C++ ↔ Python. <br/> `Python` `C++` `pybind11` |
-| **[Priyanshu-byte-coder/devtrack](https://github.com/Priyanshu-byte-coder/devtrack)** | Patched SSRF vulnerability (incl. IPv6 bypass), integrated Supabase Realtime sync via custom `useRealtimeSync` hook, and fortified CI for secure fork PR runs. <br/> `TypeScript` `Supabase` `GitHub Actions` |
-| **[SandeepVashishtha/Eventra](https://github.com/SandeepVashishtha/Eventra)** | Debugged and resolved service worker lifecycle issues, restoring seamless offline reliability. <br/> `JavaScript` `PWA` |
-| **[withfig/autocomplete](https://github.com/withfig/autocomplete)** | Contributed terminal CLI completion spec for the `xattr` command. <br/> `TypeScript` `Fig` |
+## GitHub metrics
 
-</details>
+{{img stats "GitHub metrics: contributions, commits, merged upstream PRs, streaks, LeetCode problems solved, and the share of code by language"}}
 
-{{img stats "Flight telemetry: contributions, commits, merged upstream PRs, streaks, LeetCode problems solved, and the share of code by language"}}
+{{img galaxy "Contribution activity: one point per day for the last year, from a year ago at the centre to today at the edge, brighter on busier days"}}
 
 <div align="center">
   <a href="https://leetcode.com/u/NAVEEN2007B/">
@@ -47,26 +67,20 @@
       <img alt="LeetCode stats" src="https://leetcard.jacoblin.cool/NAVEEN2007B?theme=light&font=Fira%20Code" />
     </picture>
   </a>
-  <br/>
-  <sub><i>Flight simulator: a daily problem set on LeetCode.</i></sub>
 </div>
 
-{{img galaxy "The galaxy: one point per day for my GitHub contributions over the last year, from a year ago at the core to today at the rim, brighter on busier days"}}
-
-## How the ratings work
-
 <details>
-<summary>Every planet on the system card, and the star's class, is calculated from public GitHub data every 6 hours.</summary>
+<summary><b>How the scores are calculated</b></summary>
 <br/>
 
-Each planet is rated from 40 to 99. The rating is the square root of my number divided by an "elite" value, so early progress counts and the top is hard to reach. The star's luminosity is the weighted average, and it picks the spectral class, which sets the accent colour on every image. Hotter stars mean higher ratings, so the profile shifts from red towards blue as the numbers grow. Planets are named *b* to *g*, the way astronomers name planets around a star. The code is in [`scripts/ratings.mjs`](scripts/ratings.mjs) and [`scripts/themes/galaxy/spectral.mjs`](scripts/themes/galaxy/spectral.mjs).
+Each metric is scored from 40 to 99. Most use the square root of the raw value divided by a high target (shown as "elite"), so early progress counts and the top is hard to reach. The overall score is the weighted average, and it sets the accent colour on every image. Source: [`scripts/ratings.mjs`](scripts/ratings.mjs) and [`scripts/themes/galaxy/spectral.mjs`](scripts/themes/galaxy/spectral.mjs).
 
-{{spectral}}
+{{scoring}}
 
 </details>
 
-## Comms channels
+## Contact
 
 {{links}}
 
-{{img footer "Last transmission: when this profile was last regenerated"}}
+{{img footer "When this profile was last built"}}

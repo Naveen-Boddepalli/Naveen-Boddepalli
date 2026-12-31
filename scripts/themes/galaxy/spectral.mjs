@@ -1,25 +1,24 @@
-// Galaxy theme: the six ratings from ratings.mjs as planets b–g of a star
-// system, and the overall rating as the star's spectral class. Pure functions,
-// no I/O. ratings.mjs itself is unchanged, so the other themes keep their numbers.
+// Galaxy theme: names for the six scores from ratings.mjs, and the band the
+// overall score falls in. Pure functions, no I/O. ratings.mjs itself is
+// unchanged, so the other themes keep their numbers.
 //
-// Classes follow the real O-B-A-F-G-K-M sequence (hottest first). A higher
-// overall rating makes a hotter star, and the class sets the accent colour on
-// every Galaxy image, so the profile shifts from red towards blue as it grows.
+// The bands follow the O-B-A-F-G-K-M star colour sequence. The band sets the
+// accent colour on every Galaxy image, so the profile shifts from red towards
+// blue as the overall score grows. The letters stay in the code; the images and
+// the README only show scores and colours.
 
 import { ratings } from '../../ratings.mjs';
 
 // Keyed by the ATTRIBUTES keys in ratings.mjs, in card order.
-export const PLANETS = {
-  PAC: 'Orbital velocity',
-  FIN: 'Payload delivered',
-  VIS: 'Range',
-  TEA: 'Docking',
-  STA: 'Endurance',
-  COM: 'Stable orbit',
+// Initials are unique: they tie each body in the hero chart to its row.
+export const METRICS = {
+  PAC: { metric: 'Recency', means: 'days since the last push' },
+  FIN: { metric: 'Deployment', means: 'live demos and stars' },
+  VIS: { metric: 'Languages', means: 'breadth of the codebase' },
+  TEA: { metric: 'Upstream', means: 'PRs merged elsewhere' },
+  STA: { metric: 'Volume', means: 'contributions this year' },
+  COM: { metric: 'Streak', means: 'longest daily run' },
 };
-
-// Exoplanet convention: the star is "a", its planets are b, c, d, ...
-export const DESIGNATIONS = ['b', 'c', 'd', 'e', 'f', 'g'];
 
 // Hottest first. Scores run 40–99 (see ratings.mjs). Accents are roughly the
 // black-body colour of each class; light-mode accents are darkened to read on
@@ -34,23 +33,26 @@ export const CLASSES = [
   { letter: 'M', colour: 'red', min: -Infinity, dark: '#ff8a65', light: '#ad3424' },
 ];
 
-/** The spectral class for an overall rating, with the next hotter class (or null for O). */
+/** The band for an overall score, with the next band up (or null at the top). */
 export function classify(ovr) {
   const i = CLASSES.findIndex((c) => ovr >= c.min);
   const cls = CLASSES[i];
   const next = i > 0 ? CLASSES[i - 1] : null;
   const reason = next
-    ? `${cls.letter}-class: luminosity ${ovr}, ${next.letter}-class at ${next.min}`
-    : `${cls.letter}-class: luminosity ${ovr}, the hottest class`;
+    ? `overall ${ovr}: ${cls.colour} accent, ${next.colour} from ${next.min}`
+    : `overall ${ovr}: ${cls.colour} accent, the top band`;
   return { ...cls, next, reason };
 }
 
-/** { overall, cls, planets: [{ key, planet, designation, label, means, how, weight, value }] } */
+/** { overall, cls, metrics: [{ key, metric, id, label, means, how, weight, value }] } */
 export function chart(d, now) {
   const r = ratings(d, now);
   return {
     overall: r.overall,
     cls: classify(r.overall),
-    planets: r.attrs.map((a, i) => ({ ...a, planet: PLANETS[a.key] ?? a.label, designation: DESIGNATIONS[i] })),
+    metrics: r.attrs.map((a) => {
+      const m = { metric: a.label, ...METRICS[a.key] };
+      return { ...a, ...m, id: m.metric[0] };
+    }),
   };
 }

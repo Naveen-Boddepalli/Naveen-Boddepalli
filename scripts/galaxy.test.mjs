@@ -1,10 +1,10 @@
 // node --test "scripts/**/*.test.mjs"
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { classify, chart, CLASSES, PLANETS, DESIGNATIONS } from './themes/galaxy/spectral.mjs';
+import { classify, chart, CLASSES, METRICS } from './themes/galaxy/spectral.mjs';
 import {
   THEMES, prepare, hero, magnitude, resultHeader, resultRow, resultFooter, stats, upstreamLog,
-  orbits, galaxy, rings, linkButton, footer, queryButton, queryResult,
+  orbits, galaxy, rings, linkButton, footer, queryButton, queryResult, measure,
 } from './themes/galaxy/svg.mjs';
 import { spiralPoints, levels } from './themes/galaxy/spiral.mjs';
 import { readFileSync } from 'node:fs';
@@ -29,9 +29,9 @@ const contrast = (a, b) => {
   return (hi + 0.05) / (lo + 0.05);
 };
 
-test('every rating has a planet and a designation', () => {
-  assert.equal(DESIGNATIONS.length, ATTRIBUTES.length);
-  for (const a of ATTRIBUTES) assert.ok(PLANETS[a.key], a.key);
+test('every rating has a metric name with a unique initial', () => {
+  for (const a of ATTRIBUTES) assert.ok(METRICS[a.key]?.metric && METRICS[a.key].means, a.key);
+  assert.equal(new Set(ATTRIBUTES.map((a) => METRICS[a.key].metric[0])).size, ATTRIBUTES.length);
 });
 
 test('class bands', () => {
@@ -46,10 +46,10 @@ test('every class is reachable on the 40–99 scale', () => {
   assert.deepEqual([...seen].sort(), CLASSES.map((c) => c.letter).sort());
 });
 
-test('reason names the next hotter class, or says it is the hottest', () => {
-  assert.equal(classify(71).reason, 'G-class: luminosity 71, F-class at 74');
+test('reason names the next band, or says it is the top one', () => {
+  assert.equal(classify(71).reason, 'overall 71: yellow accent, yellow-white from 74');
   assert.equal(classify(95).next, null);
-  assert.match(classify(95).reason, /hottest/);
+  assert.match(classify(95).reason, /top band/);
 });
 
 test('accents keep 4.5:1 contrast on both backgrounds', () => {
@@ -60,10 +60,10 @@ test('accents keep 4.5:1 contrast on both backgrounds', () => {
   }
 });
 
-test('chart labels every planet and classes the overall', () => {
+test('chart labels every metric and bands the overall', () => {
   const c = chart(sample, now);
-  assert.equal(c.planets.length, ATTRIBUTES.length);
-  assert.deepEqual(c.planets.map((p) => p.designation), DESIGNATIONS);
+  assert.equal(c.metrics.length, ATTRIBUTES.length);
+  assert.deepEqual(c.metrics.map((m) => m.id), ['R', 'D', 'L', 'U', 'V', 'S']);
   assert.equal(c.cls.letter, classify(c.overall).letter);
 });
 
@@ -139,19 +139,19 @@ const okQuery = {
   error: null,
 };
 
-test('mission control renders a result, an error and an empty result', () => {
+test('SQL console renders a result, an error and an empty result', () => {
   for (const mode of ['dark', 'light']) {
     const t = THEMES[mode];
     const ok = queryResult(okQuery, t);
-    assert.match(ok, /TELEMETRY RECEIVED/);
+    assert.match(ok, /QUERY OK/);
     assert.match(ok, /11 ROWS, 3 MORE NOT SHOWN/);
-    assert.match(ok, /uplink from @octocat/);
+    assert.match(ok, /submitted by @octocat/);
     const bad = queryResult({ ...okQuery, rows: [], columns: [], error: { message: 'no such table: pets', hint: 'Try projects.' } }, t);
-    assert.match(bad, /SIGNAL LOST/);
+    assert.match(bad, /QUERY FAILED/);
     assert.match(bad, /Hint: Try projects\./);
     const none = queryResult({ ...okQuery, author: null, rows: [], columns: [] }, t);
     assert.match(none, /No rows matched/);
-    assert.match(none, /uplink from the owner/);
+    assert.match(none, /submitted by the owner/);
     for (const s of [ok, bad, none]) {
       assert.doesNotMatch(s, /NaN|undefined/);
       assert.ok(Buffer.byteLength(s) < 100_000);
@@ -159,7 +159,7 @@ test('mission control renders a result, an error and an empty result', () => {
   }
 });
 
-test('mission control escapes and wraps long SQL', () => {
+test('SQL console escapes and wraps long SQL', () => {
   const long = queryResult({ ...okQuery, sql: `SELECT name FROM projects WHERE name = '<b>' ${'AND stars > 1 '.repeat(20)}` }, THEMES.dark);
   assert.doesNotMatch(long, /<b>/);
   assert.match(long, /…/);
@@ -172,14 +172,14 @@ test('query buttons size to their label', () => {
   assert.match(wide, /PROJECTS WITH A LIVE DEMO/);
 });
 
-test('docking log copes with no merged PRs', () => {
+test('merged PR log copes with no merged PRs', () => {
   const none = { ...sample, upstream: { prs: 0, repos: 0, list: [] } };
-  assert.match(upstreamLog(none, THEMES.dark), /No dockings logged yet/);
+  assert.match(upstreamLog(none, THEMES.dark), /No merged pull requests yet/);
 });
 
 test('README template renders, and every image it shows is one the theme builds', async () => {
   const { renderReadme } = await import('./readme.mjs');
-  const { spectralTable } = await import('./themes/galaxy/readme.mjs');
+  const { scoringTable } = await import('./themes/galaxy/readme.mjs');
   const theme = await import('./themes/galaxy/svg.mjs');
   const { extras } = theme;
   const template = readFileSync(new URL('./themes/galaxy/README.template.md', import.meta.url), 'utf8');
@@ -189,8 +189,48 @@ test('README template renders, and every image it shows is one the theme builds'
   for (const [, name] of template.matchAll(/\{\{img (\S+)/g)) assert.ok(built.has(name), `template shows ${name}, which is never built`);
   assert.match(md, /projects:start/);
   assert.match(md, /query:start/);
-  const table = spectralTable();
-  for (const c of CLASSES) assert.match(table, new RegExp(`\\| \\*\\*${c.letter}\\*\\* \\|`));
-  assert.match(table, /\| \*\*O\*\* \| blue \| 92–99 \|/);
-  assert.match(table, /\| \*\*M\*\* \| red \| 40–57 \|/);
+  const table = scoringTable();
+  for (const a of ATTRIBUTES) assert.ok(table.includes(`| **${METRICS[a.key].metric}** |`), a.key);
+  assert.match(table, /\| 92–99 \| blue \|/);
+  assert.match(table, /\| 40–57 \| red \|/);
+});
+
+test('contributions table links every repository and PR, newest first', async () => {
+  const { contributionsTable } = await import('./themes/galaxy/readme.mjs');
+  const pr = (repo, number, title, merged) => ({ repo, number, title, merged, url: `https://github.com/${repo}/pull/${number}` });
+  const d = { login: 'me', upstream: { list: [
+    pr('a/new', 3, 'fix <f:select> | @someone [x]', '2026-12-03'), pr('b/known', 2, 'two', '2026-12-02'),
+    pr('b/known', 1, 'one', '2026-12-01'), pr('c/hidden', 9, 'typo', '2026-11-01'),
+  ] } };
+  const rows = contributionsTable(d, { upstream: { 'b/known': { work: 'Did [this](https://x.test)', stack: ['Go'] }, 'c/hidden': null } }).split('\n').slice(2);
+  assert.equal(rows.length, 2);
+  assert.match(rows[0], /a\/new.*\/a\/new\/pull\/3\).*\[1 merged\]/);
+  assert.match(rows[0], /&lt;f:select&gt; \\\| @<!-- -->someone \\\[x\\\]/);
+  assert.match(rows[1], /Did \[this\].*`Go`.*\[2 merged\]\(https:\/\/github\.com\/b\/known\/pulls\?q=is%3Apr%20is%3Amerged%20author%3Ame\)/);
+  assert.equal(contributionsTable({ login: 'me', upstream: { list: [] } }), '');
+});
+
+test('demo links cover exactly the pinned repos that have one', async () => {
+  const { demoLinks } = await import('./themes/galaxy/readme.mjs');
+  const line = demoLinks(sample);
+  for (const r of sample.pinned) assert.equal(line.includes(`](${r.demo})`), Boolean(r.demo), r.name);
+  assert.equal(demoLinks({ pinned: [] }), '');
+});
+
+test('no themed jargon is left in the images or the README', async () => {
+  const { renderReadme } = await import('./readme.mjs');
+  const theme = await import('./themes/galaxy/svg.mjs');
+  const t = THEMES.dark;
+  const template = readFileSync(new URL('./themes/galaxy/README.template.md', import.meta.url), 'utf8');
+  const text = [
+    hero(sample, t, realCfg), resultHeader(sample, t), resultRow(sample.pinned[0], 0, t, now), resultFooter(sample, t),
+    stats(sample, t), upstreamLog(sample, t), orbits(sample, t, realCfg), galaxy(sample, t), footer(sample, t, 1, 1),
+    queryButton('x', t), queryResult(okQuery, t),
+  ].map((svg) => svg.replace(/<style>[\s\S]*?<\/style>/g, '').replace(/<(?!title)[^>]*>/g, ' ')).join(' ')
+    + renderReadme(template, sample, realCfg, theme).replace(/https?:[^\s)"]*/g, '');
+  assert.doesNotMatch(text, /\b(mission|docking|dockings|planets?|luminosity|telemetry|uplink|downlink|transmission|catalogued?|comms|orbital|spectral class)\b/i);
+});
+
+test('project descriptions in the config fit their row without being cut', () => {
+  for (const [name, about] of Object.entries(realCfg.about)) assert.ok(measure(about, 13.5, 400) <= 412, `${name}: ${about}`);
 });

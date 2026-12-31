@@ -67,7 +67,8 @@ export async function fetchUpstreamRest(prs, fetchFn = fetch) {
 
 export async function fetchProfile(login, token, now = new Date(), fetchFn = fetch) {
   const from = new Date(Date.UTC(now.getUTCFullYear(), 0, 1)).toISOString();
-  const prs = `author:${login} is:pr is:merged -user:${login}`;
+  // is:public keeps local builds, whose token can see private repos, the same as CI's
+  const prs = `author:${login} is:pr is:merged is:public -user:${login}`;
   const res = await fetchFn('https://api.github.com/graphql', {
     method: 'POST',
     headers: { Authorization: `bearer ${token}`, 'Content-Type': 'application/json', 'User-Agent': 'profile-builder' },

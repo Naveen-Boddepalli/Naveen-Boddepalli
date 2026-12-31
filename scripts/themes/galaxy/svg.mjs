@@ -1,10 +1,11 @@
-// "galaxy" theme: the profile as a newly catalogued star system. Dark mode is
-// deep space, light mode a printed star atlas. Plain SVG with CSS animation
+// "galaxy" theme: the profile as engineering metrics on a star-field backdrop. Dark
+// mode is deep space, light mode a printed star atlas. The wording is plain and
+// technical; only the artwork is themed. Plain SVG with CSS animation
 // only, so it survives GitHub's image proxy. Text uses a subset of Space
 // Grotesk (SIL OFL 1.1, see fonts/OFL.txt) embedded as base64.
 //
-// Original artwork built from real astronomy (spectral classes, exoplanet
-// designations): no franchise names, ships or logos. The spectral class comes
+// Original artwork built from real astronomy (the star colour sequence):
+// no franchise names, ships or logos. The colour band comes
 // from the data (spectral.mjs), so the accent colour can change between builds.
 
 import { readFileSync } from 'node:fs';
@@ -142,9 +143,9 @@ const initials = (name) => name.split(/\s+/).filter(Boolean).map((p) => p[0]).sl
 
 const DAY_FMT = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 
-// ── hero: the system card. The star is the overall rating, the six planets
-// are the ratings. Orbits are circles squashed into tilted ellipses; each
-// planet counter-rotates and un-squashes so it stays round and upright. ──────
+// ── hero: the metrics card. The star is the overall score, the six bodies
+// around it are the scores behind it. Orbits are circles squashed into tilted ellipses; each
+// body counter-rotates and un-squashes so it stays round and upright. ──────
 const TILT = -14, SQ = 0.38;
 const PHASES = [0.08, 0.58, 0.31, 0.84, 0.17, 0.66]; // starting angle per planet, as a fraction of a turn
 
@@ -155,13 +156,12 @@ export function hero(d, base, cfg = {}) {
   const gx = cfg.galaxy ?? {};
   const deal = gx.deal ?? cfg.wizarding?.deal ?? cfg.matchday?.deal ?? 'internship';
   const available = /open|available|looking|seeking/i.test(d.status ?? '');
-  const firstName = d.name.split(/\s+/)[0];
   const seed = hash(d.login);
   const h = 520;
 
   // left: the system
   const CX = 258, CY = 276, R0 = 118, DR = 24, STAR = 34;
-  const orbits = c.planets.map((p, i) => {
+  const orbits = c.metrics.map((p, i) => {
     const R = R0 + i * DR;
     const period = (26 * (R / R0) ** 1.5).toFixed(1); // Kepler-ish: outer planets are slower
     const pr = (5 + ((p.value - 40) / 59) * 8).toFixed(1);
@@ -172,16 +172,16 @@ export function hero(d, base, cfg = {}) {
       planet: `<g transform="rotate(${a})"><g style="${spin}"><g transform="translate(${R} 0)"><g style="${spin}; animation-direction: reverse"><g transform="rotate(${-a}) scale(1 ${(1 / SQ).toFixed(4)}) rotate(${-TILT})">
 <circle r="${pr}" fill="url(#planet)"/>
 <circle r="${pr}" fill="none" stroke="${t.accent}" stroke-opacity=".55"/>
-<text x="${(+pr + 6).toFixed(1)}" y="4.5" style="font-size:12.5px"><tspan class="dim" style="font-style:italic">${p.designation}</tspan> <tspan style="font-weight:700">${p.value}</tspan></text>
+<text x="${(+pr + 6).toFixed(1)}" y="4.5" style="font-size:12.5px"><tspan class="dim">${p.id}</tspan> <tspan style="font-weight:700">${p.value}</tspan></text>
 </g></g></g></g></g>`,
     };
   });
   const squash = `translate(${CX} ${CY}) rotate(${TILT}) scale(1 ${SQ})`;
   const calloutY = 128;
-  const classText = `${c.cls.letter}-CLASS STAR · LUMINOSITY ${c.overall}`;
+  const classText = `OVERALL SCORE · ${c.overall} / 99`;
   const system = `<g style="animation: fade .8s ease-out backwards">
-<text x="32" y="58" style="font-size:22px;font-weight:700;letter-spacing:1px">THE ${esc(firstName.toUpperCase())} SYSTEM</text>
-<text x="32" y="80" class="dim" style="font-size:13px">six planets, each a rating from public GitHub data</text>
+<text x="32" y="58" style="font-size:22px;font-weight:700;letter-spacing:1px">PROFILE METRICS</text>
+<text x="32" y="80" class="dim" style="font-size:13px">six scores computed from public GitHub data</text>
 <line x1="${CX}" x2="${CX}" y1="${calloutY + 10}" y2="${CY - STAR - 8}" stroke="${t.accent}" stroke-opacity=".6" stroke-dasharray="2 3"/>
 ${label(CX, calloutY, classText, 'middle', 'acc', 11)}
 <g transform="${squash}">${orbits.map((o) => o.ring).join('')}</g>
@@ -190,24 +190,24 @@ ${label(CX, calloutY, classText, 'middle', 'acc', 11)}
 <circle cx="${CX}" cy="${CY}" r="${STAR}" fill="url(#core)"/>
 <text x="${CX}" y="${CY + 9}" text-anchor="middle" style="font-size:26px;font-weight:700;fill:${t.onAccent}">${c.overall}</text>
 <g transform="${squash}">${orbits.map((o) => o.planet).join('\n')}</g>
-${label(CX, h - 50, 'RE-CHARTED FROM GITHUB EVERY 6 HOURS', 'middle')}
+${label(CX, h - 50, 'RECOMPUTED FROM GITHUB EVERY 6 HOURS', 'middle')}
 <text x="${CX}" y="${h - 30}" text-anchor="middle" class="dim" style="font-size:12.5px">${esc(DAY_FMT.format(now))}</text>
 </g>`;
 
-  // right: the catalogue entry
+  // right: who, and the score table
   const PL = 524, PT = 28, PW = W - PL - 28, PH = h - 56;
   const PX = PL + 26, PR = PL + PW - 26, CW = PR - PX;
-  const statusText = available ? `ACCEPTING MISSIONS · ${deal.toUpperCase()}` : String(d.status ?? '').toUpperCase();
+  const statusText = available ? `AVAILABLE · ${deal.toUpperCase()}` : String(d.status ?? '').toUpperCase();
   const badgeW = Math.ceil(30 + measure(statusText, 11.5, 700, 1.5) + 12);
   const rowY = (i) => PT + 220 + i * 36;
   const BAR0 = PX + 214, BAR1 = PR - 40;
-  const rows = c.planets.map((p, i) => {
+  const rows = c.metrics.map((p, i) => {
     const y = rowY(i);
     const fill = ((BAR1 - BAR0) * (p.value - 40)) / 59;
     return `<g style="animation: fade .5s ease-out ${(0.5 + i * 0.1).toFixed(2)}s backwards">
 <circle cx="${PX + 9}" cy="${y - 5}" r="9" fill="none" stroke="${t.accent}" stroke-width="1.3"/>
-<text x="${PX + 9}" y="${y - 1}" text-anchor="middle" class="acc" style="font-size:12.5px;font-weight:700;font-style:italic">${p.designation}</text>
-<text x="${PX + 28}" y="${y}" style="font-size:${fit(p.planet, BAR0 - PX - 40, 15)}px;font-weight:700">${esc(p.planet)}</text>
+<text x="${PX + 9}" y="${y - 1}" text-anchor="middle" class="acc" style="font-size:12.5px;font-weight:700">${p.id}</text>
+<text x="${PX + 28}" y="${y}" style="font-size:${fit(p.metric, BAR0 - PX - 40, 15)}px;font-weight:700">${esc(p.metric)}</text>
 <text x="${PX + 28}" y="${y + 15}" class="dim" style="font-size:${fit(p.means, BAR0 - PX - 40, 12.5, 400)}px">${esc(p.means)}</text>
 <rect x="${BAR0}" y="${y - 7}" width="${BAR1 - BAR0}" height="3" rx="1.5" fill="${t.fg}" fill-opacity=".12"/>
 <rect x="${BAR0}" y="${y - 7}" width="${fill.toFixed(1)}" height="3" rx="1.5" fill="${t.accent}" class="bar" style="animation-delay:${(0.6 + i * 0.1).toFixed(2)}s"/>
@@ -219,7 +219,7 @@ ${label(CX, h - 50, 'RE-CHARTED FROM GITHUB EVERY 6 HOURS', 'middle')}
 <rect x="${PL}" y="${PT}" width="${PW}" height="${PH}" rx="10" fill="${t.panel}" fill-opacity="${t.mode === 'dark' ? 0.82 : 0.88}"/>
 <rect x="${PL + 0.5}" y="${PT + 0.5}" width="${PW - 1}" height="${PH - 1}" rx="10" fill="none" stroke="${t.line}" stroke-opacity="${t.lineOp + 0.08}"/>
 <rect x="${PL}" y="${PT + 14}" width="3" height="22" fill="${t.accent}"/>
-${label(PX, PT + 30, `CATALOGUE ENTRY · ${initials(d.name)} ${d.year}`, 'start', 'acc', 11)}
+${label(PX, PT + 30, `ENGINEER PROFILE · ${d.year}`, 'start', 'acc', 11)}
 <text x="${PX}" y="${PT + 74}" style="font-size:${fit(d.name, CW, 34)}px;font-weight:700">${esc(d.name)}</text>
 <text x="${PX}" y="${PT + 98}" class="dim" style="font-size:${fit(d.role ?? "", CW, 14, 400)}px">${esc(d.role ?? "")}</text>
 <g transform="translate(${PX} ${PT + 114})">
@@ -227,12 +227,12 @@ ${label(PX, PT + 30, `CATALOGUE ENTRY · ${initials(d.name)} ${d.year}`, 'start'
   <circle cx="16" cy="14.5" r="4.5" fill="${available ? t.go : t.dim}" class="${available ? 'pulse' : ''}"/>
   <text x="30" y="19" class="${available ? 'go' : 'dim'}" style="font-size:11.5px;font-weight:700;letter-spacing:1.5px">${esc(statusText)}</text>
 </g>
-${label(PX, PT + 184, 'PLANET')}${label(BAR0, PT + 184, 'MEASURES')}${label(PR, PT + 184, 'RATING', 'end')}
+${label(PX, PT + 184, 'METRIC')}${label(PR, PT + 184, 'SCORE (40-99)', 'end')}
 ${rows}
 <line x1="${PX}" x2="${PR}" y1="${divY}" y2="${divY}" stroke="${t.line}" stroke-opacity="${t.lineOp + 0.06}"/>
 <circle cx="${PX + 6}" cy="${divY + 22}" r="6" fill="${t.accent}"/>
-${label(PX + 20, divY + 26, `${c.cls.letter}-CLASS · ${c.cls.colour.toUpperCase()}`, 'start', 'acc', 12)}
-<text x="${PR}" y="${divY + 26}" text-anchor="end" class="dim" style="font-size:12.5px">${esc(c.cls.next ? `${c.cls.next.letter}-class at luminosity ${c.cls.next.min}` : 'the hottest class')}</text>
+${label(PX + 20, divY + 26, `OVERALL ${c.overall}`, 'start', 'acc', 12)}
+<text x="${PR}" y="${divY + 26}" text-anchor="end" class="dim" style="font-size:12.5px">${esc(c.cls.next ? `weighted average · next colour band at ${c.cls.next.min}` : 'weighted average · top colour band')}</text>
 </g>`;
 
   const defs = `<radialGradient id="glow"><stop offset=".3" stop-color="${t.accent}" stop-opacity="${t.mode === 'dark' ? 0.45 : 0.3}"/><stop offset="1" stop-color="${t.accent}" stop-opacity="0"/></radialGradient>
@@ -242,9 +242,9 @@ ${label(PX + 20, divY + 26, `${c.cls.letter}-CLASS · ${c.cls.colour.toUpperCase
 @keyframes breathe { 50% { transform: scale(1.08); opacity: .8; } }
 .bar { transform-box: fill-box; transform-origin: left center; animation: grow .9s cubic-bezier(.3,.6,.3,1) backwards; }
 @keyframes grow { from { transform: scaleX(0); } }`;
-  const alt = `Star system card for ${d.name}: a ${c.cls.letter}-class (${c.cls.colour}) star with luminosity ${c.overall}, the overall rating. `
-    + `Planets: ${c.planets.map((p) => `${p.designation} ${p.planet} ${p.value} (${p.means})`).join(', ')}. `
-    + `${available ? `Accepting missions: ${deal}.` : d.status ?? ''}`;
+  const alt = `Profile metrics for ${d.name}: overall score ${c.overall} out of 99. `
+    + `${c.metrics.map((p) => `${p.metric} ${p.value} (${p.means})`).join(', ')}. `
+    + `${available ? `Available: ${deal}.` : d.status ?? ''}`;
   return frame({ h, t, title: alt, body: system + panel, defs, css, seed });
 }
 
@@ -273,18 +273,18 @@ const sparkle = (x, y, r, color, extra = '') =>
 const arrow = (x, y, color) =>
   `<path d="M ${x} ${y + 7} L ${x + 7} ${y} M ${x + 2} ${y} H ${x + 7} V ${y + 5}" fill="none" stroke="${color}" stroke-width="1.6" stroke-linecap="round"/>`;
 
-/** Apparent magnitude from GitHub stars: brighter (lower) with more stars, 6.0 for none. */
+/** Sizes a row's star mark from its GitHub stars, on the magnitude scale: lower is bigger, 6.0 for none. */
 export const magnitude = (stars) => Math.max(-1.5, 6 - 2.5 * Math.log10(1 + Math.max(0, stars)));
 
-// ── star catalogue: one clickable entry per pinned repo ─────────────────────
+// ── pinned projects: one clickable row per pinned repo ──────────────────────
 // Column x positions shared by the header and every row.
 const COL = { num: 32, name: 124, lang: 560, signal: 716, key: 862 };
 
 export function resultHeader(d, t) {
   const h = 66;
-  const body = `${heading(t, COL.num, 34, 'STAR CATALOGUE', 'pinned repos · open an entry to read its source')}
-${label(COL.num, 58, 'ENTRY')}${label(COL.name, 58, 'STAR')}${label(COL.lang, 58, 'SPECTRUM')}${label(COL.signal, 58, 'LAST SIGNAL')}${label(COL.key, 58, 'DOCKING PORT')}`;
-  return frame({ h, t, title: 'Star catalogue: pinned projects', body, seed: hash(d.login) + 11 });
+  const body = `${heading(t, COL.num, 34, 'PINNED PROJECTS', 'select a row to open the repository')}
+${label(COL.num, 58, 'NO.')}${label(COL.name, 58, 'REPOSITORY')}${label(COL.lang, 58, 'LANGUAGE')}${label(COL.signal, 58, 'LAST PUSH')}${label(COL.key, 58, 'AVAILABLE AS')}`;
+  return frame({ h, t, title: 'Pinned projects', body, seed: hash(d.login) + 11 });
 }
 
 export function resultRow(r, i, t, now = new Date()) {
@@ -312,8 +312,7 @@ ${arrow(px + (pillW + textW - 12) / 2 + 5, 28.5, c)}`;
   const body = `
 <g style="animation: rise .45s ease-out ${delay}s backwards">
   ${panel(t, 14, 5, W - 28, h - 10)}
-  <text x="${COL.num}" y="31" class="acc m" style="font-size:13px;font-weight:700">${esc(`#${String(i + 1).padStart(2, '0')}`)}</text>
-  <text x="${COL.num}" y="52" class="dim m" style="font-size:11.5px">mag ${mag.toFixed(1)}</text>
+  <text x="${COL.num}" y="40" class="acc m" style="font-size:13px;font-weight:700">${esc(String(i + 1).padStart(2, '0'))}</text>
   <circle cx="${COL.name - 26}" cy="35" r="${(glyphR * 2.2).toFixed(1)}" fill="url(#halo${i})"/>
   ${sparkle(COL.name - 26, 35, glyphR, tint, ' class="twinkle"')}
   <text x="${COL.name}" y="31" style="font-size:${nameSize}px;font-weight:700">${esc(name)}</text>
@@ -325,22 +324,20 @@ ${arrow(px + (pillW + textW - 12) / 2 + 5, 28.5, c)}`;
   ${pill}
 </g>`;
   const defs = `<radialGradient id="halo${i}"><stop offset="0" stop-color="${tint}" stop-opacity=".45"/><stop offset="1" stop-color="${tint}" stop-opacity="0"/></radialGradient>`;
-  const alt = `Catalogue entry ${i + 1}: ${r.name}. ${r.about}.${r.lang ? ` ${r.lang.name}.` : ''} ${plural(r.stars, 'star')}. Last pushed ${ago(r.pushedAt, now)}.${live ? ' Has a live demo.' : ''}`;
+  const alt = `Project ${i + 1}: ${r.name}. ${r.about}.${r.lang ? ` ${r.lang.name}.` : ''} ${plural(r.stars, 'star')}. Last pushed ${ago(r.pushedAt, now)}.${live ? ' Has a live demo.' : ''}`;
   return frame({ h, t, title: alt, body, defs, seed: 101 + i });
 }
 
 export function resultFooter(d, t) {
   const n = d.pinned.length;
-  const text = `${plural(n, 'star')} catalogued  ·  ${plural(d.ownRepos, 'public repo')}  ·  ${d.liveDemos} with live demos`.toUpperCase();
+  const text = `${n} pinned  ·  ${plural(d.ownRepos, 'public repo')}  ·  ${d.liveDemos} with live demos`.toUpperCase();
   const body = `${label(COL.num, 28, text, 'start', 'dim', 11.5)}
 <circle cx="${COL.signal + 5}" cy="23.5" r="4" fill="${t.go}"/><text x="${COL.signal + 15}" y="28" class="dim" style="font-size:12px">≤ 14 d</text>
 <circle cx="${COL.signal + 70}" cy="23.5" r="4" fill="${t.accent}"/><text x="${COL.signal + 80}" y="28" class="dim" style="font-size:12px">≤ 60 d</text>`;
   return frame({ h: 44, t, title: `${n} pinned projects`, body, seed: hash(d.login) + 12 });
 }
 
-// ── flight telemetry: stats as a console readout ────────────────────────────
-const ORDINAL_DAY = (now) => Math.floor((now - Date.UTC(now.getUTCFullYear(), 0, 0)) / DAY);
-
+// ── GitHub metrics: stats as a console readout ──────────────────────────────
 /** Weekly contribution totals for the last `weeks` weeks, oldest first. */
 function weekly(calendar = [], weeks = 12) {
   const days = calendar.slice(-weeks * 7);
@@ -362,10 +359,10 @@ export function stats(d, t) {
   const tiles = [
     ['CONTRIBUTIONS', d.contributions, `in ${d.year} on GitHub`],
     ['COMMITS', d.commits, `commits in ${d.year}`],
-    ['DOCKINGS', d.upstream.prs, 'PRs merged into other projects'],
-    ['STATIONS VISITED', d.upstream.repos, 'other repos contributed to'],
-    ['BURN STREAK', plural(d.streak.current, 'day'), `daily streak · best ${d.streak.best} days`],
-    ['SIM RUNS', d.leetcodeSolved ?? '-', 'LeetCode problems solved'],
+    ['UPSTREAM PRS', d.upstream.prs, 'merged into other projects'],
+    ['UPSTREAM REPOS', d.upstream.repos, 'external repos with a merged PR'],
+    ['CURRENT STREAK', plural(d.streak.current, 'day'), `of daily contributions · best ${d.streak.best}`],
+    ['LEETCODE', d.leetcodeSolved ?? '-', 'algorithm problems solved'],
   ];
   const GAP = 16, TW = (R - X - GAP * 2) / 3, TH = 98, TOP = 70;
   const tileEls = tiles.map(([k, v, sub], i) => {
@@ -382,7 +379,7 @@ ${spark}
 </g>`;
   }).join('\n');
 
-  // spectrum: the share of code by language as one segmented band
+  // the share of code by language as one segmented band
   const langs = d.languages.filter((l) => l.share >= 0.01);
   const rest = Math.max(0, 1 - langs.reduce((s, l) => s + l.share, 0));
   const bands = rest >= 0.005 ? [...langs, { name: 'Other', color: t.dim, share: rest }] : langs;
@@ -404,30 +401,30 @@ ${spark}
     return el;
   }).join('');
   const h = SY + BH + 58;
-  const body = `${heading(t, X, 40, 'FLIGHT TELEMETRY', 'live readout from GitHub, refreshed every 6 hours')}
-${label(R, 39, `MISSION DAY ${ORDINAL_DAY(now)} · ${DAY_FMT.format(now).toUpperCase()}`, 'end')}
+  const body = `${heading(t, X, 40, 'GITHUB METRICS', 'from the GitHub API, refreshed every 6 hours')}
+${label(R, 39, DAY_FMT.format(now).toUpperCase(), 'end')}
 ${tileEls}
-${label(X, SY - 14, 'SPECTRUM', 'start', 'acc')}
-<text x="${X + measure('SPECTRUM', 10.5, 700, 2) + 12}" y="${SY - 14}" class="dim" style="font-size:12.5px">share of code by language</text>
+${label(X, SY - 14, 'LANGUAGES', 'start', 'acc')}
+<text x="${X + measure('LANGUAGES', 10.5, 700, 2) + 12}" y="${SY - 14}" class="dim" style="font-size:12.5px">share of code by bytes, public repos</text>
 <clipPath id="band"><rect x="${X}" y="${SY}" width="${R - X}" height="${BH}" rx="${BH / 2}"/></clipPath>
 <g clip-path="url(#band)"><rect x="${X}" y="${SY}" width="${R - X}" height="${BH}" fill="${t.fg}" fill-opacity=".08"/>${segs}</g>
 ${legend}`;
   const css = `.bar { transform-box: fill-box; transform-origin: left center; animation: grow .7s cubic-bezier(.3,.6,.3,1) backwards; }
 @keyframes grow { from { transform: scaleX(0); } }
 .trace { stroke-dasharray: 400; animation: draw 1.6s ease-out .5s backwards; } @keyframes draw { from { stroke-dashoffset: 400; } }`;
-  const alt = `Flight telemetry, ${DAY_FMT.format(now)}: `
-    + tiles.map(([, v, sub]) => `${fmt(v)} ${sub}`).join(', ')
+  const alt = `GitHub metrics, ${DAY_FMT.format(now)}: `
+    + tiles.map(([k, v, sub]) => `${k.toLowerCase()} ${fmt(v)} (${sub})`).join(', ')
     + `. Code by language: ${bands.map((l) => `${l.name} ${Math.round(l.share * 100)}%`).join(', ')}.`;
   return frame({ h, t, title: alt, body, css, seed: hash(d.login) + 21 });
 }
 
-// ── docking log: merged PRs to other people's repos ─────────────────────────
-const docked = (x, y, t) => `<circle cx="${x}" cy="${y}" r="10" fill="${t.go}" fill-opacity=".14" stroke="${t.go}" stroke-width="1.3"/>
+// ── merged PRs to other people's repos ──────────────────────────────────────
+const mergedMark = (x, y, t) => `<circle cx="${x}" cy="${y}" r="10" fill="${t.go}" fill-opacity=".14" stroke="${t.go}" stroke-width="1.3"/>
 <path d="M ${x - 4} ${y} L ${x - 1} ${y + 3.5} L ${x + 4.5} ${y - 3.5}" fill="none" stroke="${t.go}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>`;
 
 export function upstreamLog(d, t, limit = 8) {
   const X = 32, R = W - 32, list = d.upstream.list.slice(0, limit), rowH = 36, top = 104;
-  const C = { date: X, ok: X + 130, repo: X + 162, title: X + 462 };
+  const C = { date: X, ok: X + 130, repo: X + 162, title: X + 396 };
   const rows = list.map((p, i) => {
     const y = top + i * rowH;
     const [yy, mm, dd] = p.merged.split('-');
@@ -435,27 +432,27 @@ export function upstreamLog(d, t, limit = 8) {
     return `<g style="animation: rise .4s ease-out ${(0.1 + i * 0.07).toFixed(2)}s backwards">
   ${i % 2 ? '' : `<rect x="${X - 12}" y="${y - 23}" width="${R - X + 24}" height="${rowH}" rx="6" fill="${t.panel}" fill-opacity="${t.mode === 'dark' ? 0.75 : 0.8}"/>`}
   <text x="${C.date}" y="${y}" class="dim m" style="font-size:12.5px">${esc(date)}</text>
-  ${docked(C.ok, y - 5, t)}
+  ${mergedMark(C.ok, y - 5, t)}
   <text x="${C.repo}" y="${y}" style="font-size:14.5px;font-weight:700">${esc(clipW(p.repo, C.title - C.repo - 20, 14.5, 700))}</text>
   <text x="${C.title}" y="${y}" style="font-size:14px">${esc(clipW(p.title, R - 60 - C.title, 14))}</text>
   <text x="${R}" y="${y}" text-anchor="end" class="dim m" style="font-size:12.5px">#${esc(p.number)}</text>
 </g>`;
   }).join('\n');
-  const empty = list.length ? '' : `<text x="${X}" y="${top}" class="dim">No dockings logged yet.</text>`;
+  const empty = list.length ? '' : `<text x="${X}" y="${top}" class="dim">No merged pull requests yet.</text>`;
   const footY = top + Math.max(1, list.length) * rowH;
   const more = d.upstream.prs > list.length ? `  ·  latest ${list.length} shown` : '';
-  const body = `${heading(t, X, 40, 'DOCKING LOG', 'pull requests merged into other people\'s projects')}
-${label(C.date, 70, 'DOCKED')}${label(C.ok, 70, 'OK', 'middle')}${label(C.repo, 70, 'STATION')}${label(C.title, 70, 'PAYLOAD')}${label(R, 70, 'PR', 'end')}
+  const body = `${heading(t, X, 40, 'MERGED PULL REQUESTS', 'latest upstream contributions')}
+${label(C.date, 70, 'MERGED')}${label(C.repo, 70, 'REPOSITORY')}${label(C.title, 70, 'TITLE')}${label(R, 70, 'PR', 'end')}
 <line x1="${X}" x2="${R}" y1="78" y2="78" stroke="${t.line}" stroke-opacity="${t.lineOp + 0.06}"/>
 ${rows}${empty}
-${label(X, footY + 4, `${plural(d.upstream.prs, 'docking')} at ${plural(d.upstream.repos, 'station')}${more}`.toUpperCase(), 'start', 'dim', 11.5)}`;
-  const alt = `Docking log: ${d.upstream.prs} merged pull requests to ${d.upstream.repos} other projects. `
+${label(X, footY + 4, `${plural(d.upstream.prs, 'merged PR')} across ${plural(d.upstream.repos, 'repository', 'repositories')}${more}`.toUpperCase(), 'start', 'dim', 11.5)}`;
+  const alt = `${d.upstream.prs} pull requests merged into ${d.upstream.repos} other projects. `
     + list.map((p) => `${p.repo}: ${p.title} (merged ${p.merged})`).join('; ');
   return frame({ h: footY + 26, t, title: alt, body, seed: hash(d.login) + 31 });
 }
 
-// ── orbital map: the stack as bodies on four rings ──────────────────────────
-// Brand colours for the bodies. Unknown names get the class accent; config
+// ── tech stack: tools on four rings, one ring per layer ─────────────────────
+// Brand colours for the tools. Unknown names get the class accent; config
 // items can also be { name, color }.
 const BRAND = {
   'Git': '#F05032', 'PostgreSQL': '#4169E1', 'MongoDB': '#47A248', 'GitHub Actions': '#2088FF',
@@ -490,7 +487,7 @@ export function rings(cfg = {}) {
     { ring: 'Languages', items: s.fwd ?? [] },
     { ring: 'Frameworks', items: s.mid ?? [] },
     { ring: 'Data, cloud & CI', items: [...(s.gk ?? []), ...(s.def ?? [])] },
-    { ring: 'Outer belt', items: s.bench ?? [] },
+    { ring: 'Libraries & tools', items: s.bench ?? [] },
   ].filter((x) => x.items.length);
 }
 
@@ -537,7 +534,7 @@ ${label(CX, (CY + ry + 4).toFixed(1), plateText, 'middle', 'acc', 10)}`);
   });
   const outer = RX0 + (rs.length - 1) * DRX;
   const h = Math.ceil(CY + outer * SQ + 40);
-  const svgBody = `${heading(t, 32, 42, 'ORBITAL MAP', 'my stack, ringed by what it does')}
+  const svgBody = `${heading(t, 32, 42, 'TECH STACK', 'grouped by layer')}
 ${ringEls.join('\n')}
 <circle cx="${CX}" cy="${CY}" r="70" fill="url(#mapGlow)"/>
 <circle cx="${CX}" cy="${CY}" r="22" fill="${t.accent}"/>
@@ -548,11 +545,11 @@ ${bodyEls.join('\n')}`;
   const defs = `<radialGradient id="mapGlow"><stop offset=".25" stop-color="${t.accent}" stop-opacity="${t.mode === 'dark' ? 0.4 : 0.25}"/><stop offset="1" stop-color="${t.accent}" stop-opacity="0"/></radialGradient>
 <radialGradient id="mapCore" cx=".38" cy=".35" r=".7"><stop offset="0" stop-color="#fff" stop-opacity="${t.mode === 'dark' ? 0.55 : 0.25}"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>`;
   const css = `.flow { animation: flow 20s linear infinite; } @keyframes flow { to { stroke-dashoffset: -90; } }`;
-  const alt = `My tech stack as an orbital map: ${rs.map((r) => `${r.ring}: ${r.items.map((e) => e.name ?? e).join(', ')}`).join('; ')}.`;
+  const alt = `Tech stack by layer. ${rs.map((r) => `${r.ring}: ${r.items.map((e) => e.name ?? e).join(', ')}`).join('; ')}.`;
   return frame({ h, t, title: alt, body: svgBody, defs, css, seed: hash(d.login) + 41 });
 }
 
-// ── the galaxy: last year's contributions on two spiral arms ────────────────
+// ── contribution activity: the last year on two spiral arms ─────────────────
 // Oldest day at the core, today at the rim. Empty days are faint dust; active
 // days are stars in four sizes (quartiles of active days), the busiest twinkle.
 const STAR_LV = [
@@ -595,17 +592,17 @@ export function galaxy(d, t) {
   }).join('');
   const last = pts.at(-1);
   const today = last ? `<circle cx="${last.sx.toFixed(1)}" cy="${last.sy.toFixed(1)}" r="7" fill="none" stroke="${t.go}" stroke-width="1.5" class="pulse"/>
-${label((last.sx + (last.sx >= CX ? 12 : -12)).toFixed(1), (last.sy - 10).toFixed(1), 'TODAY', last.sx >= CX ? 'start' : 'end', 'go', 10)}` : '';
+${label((last.sx + (last.sx >= CX ? 12 : -12)).toFixed(1), (last.sy + (last.sy >= CY ? 20 : -10)).toFixed(1), 'TODAY', last.sx >= CX ? 'start' : 'end', 'go', 10)}` : '';
   const coreLabel = pts.length ? label(CX, CY + 4, 'A YEAR AGO', 'middle', 'dim', 9) : '';
 
   const total = days.reduce((s, x) => s + x.count, 0);
   const active = days.filter((x) => x.count > 0).length;
   const LX = W - 32 - 196;
-  const legend = `<text x="${LX}" y="46" class="dim" style="font-size:12.5px">dust</text>
+  const legend = `<text x="${LX}" y="46" class="dim" style="font-size:12.5px">none</text>
 ${[0, 1, 2, 3, 4].map((l) => `<use href="#s${l}" x="${LX + 42 + l * 20}" y="42"/>`).join('')}
-<text x="${LX + 42 + 5 * 20 - 6}" y="46" class="dim" style="font-size:12.5px">busiest</text>`;
+<text x="${LX + 42 + 5 * 20 - 6}" y="46" class="dim" style="font-size:12.5px">most</text>`;
   const h = CY + 214;
-  const svgBody = `${heading(t, 32, 42, 'THE GALAXY', `${total.toLocaleString('en-US')} contributions on ${active} days in the last year`)}
+  const svgBody = `${heading(t, 32, 42, 'CONTRIBUTION ACTIVITY', `${total.toLocaleString('en-US')} contributions on ${active} days in the last year`)}
 ${legend}
 <ellipse cx="${CX}" cy="${CY}" rx="${RX * 0.34}" ry="${RY * 0.4}" fill="url(#bulge)" transform="rotate(${TILT} ${CX} ${CY})" class="core"/>
 ${armPath(0)}${armPath(1)}
@@ -615,8 +612,8 @@ ${coreLabel}
 ${today}`;
   const css = `.core { transform-box: fill-box; transform-origin: center; animation: breathe 8s ease-in-out infinite; }
 @keyframes breathe { 50% { transform: scale(1.06); opacity: .8; } }`;
-  const alt = `Contributions over the last year as a spiral galaxy: one point per day, from a year ago at the core to today at the rim. `
-    + `${total} contributions on ${active} of ${days.length} days; busier days are bigger, brighter stars.`;
+  const alt = `Contribution activity over the last year, plotted as a spiral: one point per day, from a year ago at the centre to today at the edge. `
+    + `${total} contributions on ${active} of ${days.length} days; busier days are bigger and brighter.`;
   return frame({ h, t, title: alt, body: svgBody, defs: galaxyDefs(t), css, seed: hash(d.login) + 51 });
 }
 
@@ -625,7 +622,7 @@ export const extras = (d, cfg) => ({
   galaxy: (t) => galaxy(d, t),
 });
 
-// ── comms channels: links as signal beacons ─────────────────────────────────
+// ── contact links ───────────────────────────────────────────────────────────
 /** Small transparent-canvas SVG with the display font, for buttons. */
 function chip(w, h, title, svgBody, css = '') {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(title)}">
@@ -655,9 +652,9 @@ ${arrow(Math.ceil(44 + tw + 8), cy - 4, t.accent)}`;
   return chip(w, h, name, svgBody, css);
 }
 
-// ── footer: last transmission ───────────────────────────────────────────────
+// ── footer: when and how this was built ─────────────────────────────────────
 /** Next 6-hourly rebuild (the profile.yml cron), as HH:MM UTC. */
-function nextPass(now) {
+function nextBuild(now) {
   const next = new Date(now);
   next.setUTCMinutes(0, 0, 0);
   next.setUTCHours(Math.floor(now.getUTCHours() / 6) * 6 + 6);
@@ -677,20 +674,20 @@ export function footer(d, t, buildMs, files) {
 <line x1="${dx - 12}" y1="${dy + 20}" x2="${dx}" y2="${dy + 20}" stroke="${t.fg}" stroke-opacity=".8" stroke-width="1.4"/>
 </g>`;
   const svgBody = `${dish}
-<text x="96" y="42" style="font-size:16px;font-weight:700;letter-spacing:2px">LAST TRANSMISSION · THANKS FOR STOPPING BY</text>
-<text x="96" y="66" class="dim" style="font-size:13.5px">Charted ${esc(stamp)} UTC · ${files} images in ${buildMs} ms · next pass ${nextPass(now)} UTC. Probably debugging a segfault somewhere in orbit.</text>`;
+<text x="96" y="42" style="font-size:16px;font-weight:700;letter-spacing:2px">LAST BUILD · THANKS FOR VISITING</text>
+<text x="96" y="66" class="dim" style="font-size:13.5px">Generated ${esc(stamp)} UTC by GitHub Actions · ${files} SVGs rendered in ${buildMs} ms · next scheduled build ${nextBuild(now)} UTC</text>`;
   const defs = `<radialGradient id="ping"><stop offset=".5" stop-color="${t.accent}" stop-opacity="0"/><stop offset=".8" stop-color="${t.accent}" stop-opacity=".45"/><stop offset="1" stop-color="${t.accent}" stop-opacity="0"/></radialGradient>`;
   const css = `.ping { transform-box: fill-box; transform-origin: center; animation: ping 2.6s ease-out infinite; }
 @keyframes ping { from { transform: scale(.4); opacity: 1; } to { transform: scale(1.3); opacity: 0; } }`;
   return frame({ h, t, title: `Regenerated ${stamp} UTC`, body: svgBody, defs, css, seed: hash(d.login) + 61 });
 }
 
-// ── ask mission control: "query my profile" ─────────────────────────────────
+// ── SQL console: "query my profile" ─────────────────────────────────────────
 const MCH = 0.6; // monospace advance per px of font-size
 const SQL_KW = /(\b(?:EXPLAIN|ANALYZE|SELECT|FROM|WHERE|GROUP BY|ORDER BY|LIMIT|DESC|ASC|AND|OR|NOT|IS|NULL|AS|JOIN|ON|COUNT|SUM|AVG|MIN|MAX|DISTINCT|LIKE|IN)\b)/i;
 const cell = (v) => (v === null || v === undefined ? 'NULL' : typeof v === 'number' ? String(Math.round(v * 100) / 100) : String(v));
 
-// uplink antenna: a mast with a dish and two signal arcs, drawn at (cx, cy)
+// antenna icon: a mast with a dish and two signal arcs, drawn at (cx, cy)
 const antenna = (cx, cy, color) => `<path d="M ${cx - 5} ${cy + 8} L ${cx} ${cy - 2} L ${cx + 5} ${cy + 8} M ${cx - 3.5} ${cy + 4} H ${cx + 3.5}" fill="none" stroke="${color}" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
 <circle cx="${cx}" cy="${cy - 3}" r="2" fill="${color}"/>
 <path d="M ${cx - 5} ${cy - 8} A 7 7 0 0 1 ${cx + 5} ${cy - 8} M ${cx - 8.5} ${cy - 11} A 12 12 0 0 1 ${cx + 8.5} ${cy - 11}" fill="none" stroke="${color}" stroke-width="1.4" stroke-linecap="round"/>`;
@@ -703,7 +700,7 @@ export function queryButton(name, t) {
 <path d="M 8.75 0.75 H ${tag} V ${h - 0.75} H 8.75 A 8 8 0 0 1 0.75 ${h - 8.75} V 8.75 A 8 8 0 0 1 8.75 0.75 Z" fill="${t.accent}"/>
 ${antenna(tag / 2, h / 2 + 2, t.onAccent)}
 <text x="${tag + 14}" y="22.5" style="font-size:12px;font-weight:700;letter-spacing:1.2px;fill:${t.fg}">${esc(text)}</text>`;
-  return chip(w, h, `Ask mission control: ${name}`, svgBody);
+  return chip(w, h, `Run query: ${name}`, svgBody);
 }
 
 /** A ground station sending a beam towards the console, centred on (cx, by). */
@@ -720,13 +717,13 @@ ${[0, 1, 2].map((i) => `<path d="M ${cx + 26 + i * 12} ${by - 76 - i * 8} A ${18
 </g>`;
 }
 
-/** The last visitor query, received on a console screen. `q` comes from scripts/query.mjs. */
+/** The last visitor query and its result on a console screen. `q` comes from scripts/query.mjs. */
 export function queryResult(q, t) {
   const X = 32, R = W - 32, ok = !q.error;
   const SL = 236, SR = R, FS = 13.5, cw = FS * MCH, IX = SL + 26, IR = SR - 26;
   const sql = String(q.sql ?? '');
 
-  // the uplink: the SQL, wrapped onto at most two lines
+  // the SQL, wrapped onto at most two lines
   const maxChars = Math.floor((IR - IX - 16) / cw);
   const lines = [''];
   for (const wd of sql.split(/\s+/)) {
@@ -739,7 +736,7 @@ export function queryResult(q, t) {
 
   const top = 72, barH = 30;
   let y = top + barH + 32;
-  let content = label(IX, y, 'UPLINK', 'start', 'acc');
+  let content = label(IX, y, 'QUERY', 'start', 'acc');
   y += 26;
   content += lines.map((l, i) => {
     const prompt = i === 0 ? `<tspan class="dim">&gt; </tspan>` : '<tspan>  </tspan>';
@@ -751,10 +748,10 @@ export function queryResult(q, t) {
   content += `<line x1="${IX}" x2="${IR}" y1="${y - 6}" y2="${y - 6}" stroke="${t.line}" stroke-opacity="${t.lineOp + 0.06}" stroke-dasharray="2 4"/>`;
   y += 22;
 
-  content += label(IX, y, 'DOWNLINK', 'start', 'acc');
+  content += label(IX, y, 'RESULT', 'start', 'acc');
   if (!ok) {
     y += 34;
-    content += `<text x="${IX}" y="${y}" style="font-size:24px;font-weight:700;letter-spacing:2px;fill:${t.red}">SIGNAL LOST</text>`;
+    content += `<text x="${IX}" y="${y}" style="font-size:24px;font-weight:700;letter-spacing:2px;fill:${t.red}">QUERY FAILED</text>`;
     y += 28;
     content += `<text x="${IX}" y="${y}">${esc(clipW(q.error.message ?? 'Unknown error', IR - IX, 14))}</text>`;
     y += 22;
@@ -800,18 +797,18 @@ ${panel(t, SL, top, SR - SL, bottom - top, 10)}
 <rect x="${SL + 0.5}" y="${top + 0.5}" width="${SR - SL - 1}" height="${bottom - top - 1}" rx="10" fill="none" stroke="${t.accent}" stroke-opacity=".55"/>
 <line x1="${SL}" x2="${SR}" y1="${top + barH}" y2="${top + barH}" stroke="${t.line}" stroke-opacity="${t.lineOp + 0.04}"/>
 ${[0, 1, 2].map((i) => `<circle cx="${SL + 18 + i * 14}" cy="${top + barH / 2}" r="4" fill="${[t.red, t.accent, t.go][i]}" opacity=".85"/>`).join('')}
-${label(SR - 18, top + barH / 2 + 4, 'QUERYLENS · MISSION CONSOLE', 'end', 'dim', 10)}
+${label(SR - 18, top + barH / 2 + 4, 'QUERYLENS · SQL CONSOLE', 'end', 'dim', 10)}
 ${content}
 </g>`;
 
-  const status = ok ? 'TELEMETRY RECEIVED' : 'SIGNAL LOST';
+  const status = ok ? 'QUERY OK' : 'QUERY FAILED';
   const sc = ok ? t.go : t.red;
   const sw = measure(status, 11.5, 700, 1.5) + 40;
   const stY = top + 170;
-  const who = q.author ? `uplink from @${q.author}` : 'uplink from the owner';
+  const who = q.author ? `submitted by @${q.author}` : 'submitted by the owner';
   const stages = q.stages?.length ? `: ${q.stages.join(' → ')}` : '';
   const h = bottom + 48;
-  const svgBody = `${heading(t, X, 40, 'ASK MISSION CONTROL', 'the last query a visitor beamed up to QueryLens')}
+  const svgBody = `${heading(t, X, 40, 'SQL CONSOLE', 'latest visitor query, executed by QueryLens')}
 <g transform="translate(${(R - sw).toFixed(1)} 20)">
   <rect width="${sw.toFixed(1)}" height="28" rx="14" fill="${sc}" fill-opacity=".14" stroke="${sc}"/>
   <circle cx="16" cy="14" r="4.5" fill="${sc}" class="pulse"/>
@@ -820,7 +817,7 @@ ${content}
 ${station(X + 92, stY, t)}
 <text x="${X + 92}" y="${stY + 30}" text-anchor="middle" class="dim" style="font-size:13px">${esc(clipW(who, 190, 13))}</text>
 ${screen}
-<text x="${X}" y="${h - 16}" class="dim" style="font-size:12.5px">${esc(clipW(`${who} · ${String(q.at ?? '').slice(0, 16).replace('T', ' ')} UTC · answered by QueryLens${stages} in ${(q.ms ?? 0).toFixed(1)} ms`, R - X, 12.5))}</text>`;
+<text x="${X}" y="${h - 16}" class="dim" style="font-size:12.5px">${esc(clipW(`${who} · ${String(q.at ?? '').slice(0, 16).replace('T', ' ')} UTC · executed by QueryLens${stages} in ${(q.ms ?? 0).toFixed(1)} ms`, R - X, 12.5))}</text>`;
   const defs = `<pattern id="scan" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="1" fill="${t.fg}" opacity="${t.mode === 'dark' ? 0.035 : 0.04}"/></pattern>`;
   const css = `.m { font-family: ${MONO}; font-size: ${FS}px; fill: ${t.fg}; white-space: pre; }
 .power { transform-box: fill-box; transform-origin: center; animation: power .6s cubic-bezier(.3,.6,.3,1) .15s backwards; }
@@ -828,8 +825,8 @@ ${screen}
 .blink { animation: blink 1.1s steps(1) infinite; } @keyframes blink { 50% { opacity: 0; } }
 .beam { animation: beam 1.8s ease-in-out infinite; } @keyframes beam { 0%, 100% { opacity: .15; } 50% { opacity: 1; } }`;
   const alt = ok
-    ? `Ask mission control: the last visitor query, ${sql}, returned ${plural(q.rows?.length ?? 0, 'row')}.`
-    : `Ask mission control: the last visitor query, ${sql}, failed: ${q.error.message}`;
+    ? `SQL console: the last visitor query, ${sql}, returned ${plural(q.rows?.length ?? 0, 'row')}.`
+    : `SQL console: the last visitor query, ${sql}, failed: ${q.error.message}`;
   return frame({ h, t, title: alt, body: svgBody, defs, css, seed: 71 });
 }
 

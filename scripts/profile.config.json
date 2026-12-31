@@ -88,12 +88,83 @@
     "Jupyter Notebook"
   ],
   "about": {
-    "shadow-network": "Campus file-sharing with FAISS semantic search and BART/RoBERTa summaries",
-    "claude-desktop-mcp": "MCP server tools that cut Claude Desktop input and output token usage",
-    "flowinger": "React Flow's API in ~39 kB: zero deps, undo/redo, export, smart edges",
-    "time-series-autoML": "Raw time-series to trained model, with in-browser training via Pyodide",
-    "heurix": "Offline codebase scanner that synthesizes Kubernetes and Actions YAML",
-    "query-lens": "Toy SQL engine that animates a query from parser to B+Tree to result"
+    "shadow-network": "Campus file sharing with FAISS semantic search",
+    "claude-desktop-mcp": "MCP server that cuts Claude Desktop token usage",
+    "flowinger": "Zero-dependency React Flow alternative, ~35 kB gzip",
+    "time-series-autoML": "Time-series AutoML with in-browser training",
+    "heurix": "Repo scanner that generates and lints CI/infra YAML",
+    "query-lens": "In-browser SQL engine: optimizer, buffer pool, B+Tree"
+  },
+  "upstream": {
+    "meshery/meshery": {
+      "work": "BATS end-to-end coverage for the `mesheryctl` CLI: [system restart](https://github.com/meshery/meshery/pull/27178), [provider view and reset](https://github.com/meshery/meshery/pull/27033), [installer checksum verification](https://github.com/meshery/meshery/pull/27310). [TAP plan validation](https://github.com/meshery/meshery/pull/27702) in the BATS-to-Allure converter, so missing test results fail the run. [Stable field order](https://github.com/meshery/meshery/pull/26450) for packaged design YAML exports in the Go server.",
+      "stack": [
+        "Go",
+        "Bash",
+        "BATS",
+        "JavaScript"
+      ]
+    },
+    "PatchArcade/patch-arcade": {
+      "work": "[Account-free streak backup](https://github.com/PatchArcade/patch-arcade/pull/22) encoded as base-36 date ranges in a restore link, a [subpath-safe interactive 404 page](https://github.com/PatchArcade/patch-arcade/pull/19) and [system dark mode](https://github.com/PatchArcade/patch-arcade/pull/18).",
+      "stack": [
+        "JavaScript"
+      ]
+    },
+    "RRonium/Provlepsi": {
+      "work": "[CI workflow check](https://github.com/RRonium/Provlepsi/pull/25) that runs [Heurix](https://github.com/Naveen-Boddepalli/heurix) on the repository.",
+      "stack": [
+        "GitHub Actions"
+      ]
+    },
+    "praneeth132006/PlanWitch": null,
+    "Priyanshu-byte-coder/devtrack": {
+      "work": "[Realtime dashboard sync](https://github.com/Priyanshu-byte-coder/devtrack/pull/2186): a shared `useRealtimeSync` hook over Supabase Realtime channels that falls back to polling when the WebSocket drops. [Wider theme test coverage](https://github.com/Priyanshu-byte-coder/devtrack/pull/3014).",
+      "stack": [
+        "TypeScript",
+        "React",
+        "Supabase"
+      ]
+    },
+    "AditthyaSS/iloveAgents": {
+      "work": "[Terraform config generator agent](https://github.com/AditthyaSS/iloveAgents/pull/705), and [multi-provider support, severity tags and export](https://github.com/AditthyaSS/iloveAgents/pull/393) for the ML experiment diagnostics agent.",
+      "stack": [
+        "JavaScript",
+        "LLM agents"
+      ]
+    },
+    "SandeepVashishtha/Eventra": {
+      "work": "[Service worker fix](https://github.com/SandeepVashishtha/Eventra/pull/8074): cross-origin requests bypass `respondWith()`, and failed asset fetches return a valid offline response. Also [form validation](https://github.com/SandeepVashishtha/Eventra/pull/8726) and [JSDoc for the debounce hook](https://github.com/SandeepVashishtha/Eventra/pull/6618).",
+      "stack": [
+        "JavaScript",
+        "React",
+        "PWA"
+      ]
+    },
+    "im-anishraj/arnio": {
+      "work": "[Custom validator registration](https://github.com/im-anishraj/arnio/pull/652), [UUID, IPv4 and MAC address validators](https://github.com/im-anishraj/arnio/pull/2520), [strict and reporting modes](https://github.com/im-anishraj/arnio/pull/2342) for `cast_types()`, [redacted HTML export](https://github.com/im-anishraj/arnio/pull/2016) and [copy isolation](https://github.com/im-anishraj/arnio/pull/2242) for `ArFrame`.",
+      "stack": [
+        "Python",
+        "C++",
+        "pybind11"
+      ]
+    },
+    "VyomKulshrestha/Heliox-OS": {
+      "work": "[Redis cache adapter](https://github.com/VyomKulshrestha/Heliox-OS/pull/262) with configurable TTL, SSL and key prefix, plus [pytest coverage](https://github.com/VyomKulshrestha/Heliox-OS/pull/229) for the core utilities.",
+      "stack": [
+        "Python",
+        "Redis",
+        "pytest"
+      ]
+    },
+    "steam-bell-92/python-mini-project": null,
+    "warpdotdev/warp": {
+      "work": "[Validate the pacman signing key](https://github.com/warpdotdev/warp/pull/9706) before a Linux auto-update, so revoked or untrusted keys trigger reconfiguration instead of a failed install.",
+      "stack": [
+        "Rust"
+      ]
+    },
+    "firstcontributions/first-contributions": null
   },
   "links": [
     {
